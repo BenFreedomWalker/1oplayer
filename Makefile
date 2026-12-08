@@ -1,6 +1,7 @@
 CC ?= cc
 BUILD ?= build
 TARGET ?= native
+OPUS_LIBS ?= -lopusfile -lopus -logg
 
 CPPFLAGS += -Iinclude
 CFLAGS ?= -O2
@@ -14,11 +15,11 @@ CC = i686-w64-mingw32-gcc
 CPPFLAGS += -D_WIN32_WINNT=0x0501 -DWINVER=0x0501
 CFLAGS += -m32
 LDFLAGS += -mwindows -Wl,--major-subsystem-version,5 -Wl,--minor-subsystem-version,1
-LDLIBS += -lwinmm -lcomdlg32
+LDLIBS += -lwinmm -lcomdlg32 $(OPUS_LIBS)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
 else
 CPPFLAGS += -D_DEFAULT_SOURCE
-LDLIBS += -lasound -lX11 -lpthread
+LDLIBS += -lasound -lX11 -lpthread $(OPUS_LIBS)
 PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
 endif
 
