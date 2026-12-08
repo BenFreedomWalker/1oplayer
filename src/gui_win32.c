@@ -26,6 +26,7 @@
 #define ID_LINK_PROFILE 1020
 #define ID_LINK_REPO 1021
 #define ID_LINK_ISSUES 1022
+#define ID_LINK_LICENSE 1023
 #define TIMER_REFRESH 1
 #define TIMER_HOLD 2
 #define LABEL_CHARS 64
@@ -124,12 +125,14 @@ static LRESULT CALLBACK about_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
 {
     if(message==WM_CREATE) {
         HINSTANCE instance=((LPCREATESTRUCT)lp)->hInstance;
-        CreateWindowW(L"STATIC",L"1oplayer",WS_CHILD|WS_VISIBLE,18,14,300,26,window,NULL,instance,NULL);
-        CreateWindowW(L"STATIC",L"Copyright (C) BenFreedomWalker",WS_CHILD|WS_VISIBLE,18,46,330,22,window,NULL,instance,NULL);
-        CreateWindowW(L"STATIC",L"Licensed under the GNU General Public License, version 3.",WS_CHILD|WS_VISIBLE,18,72,390,22,window,NULL,instance,NULL);
-        CreateWindowW(L"STATIC",L"GitHub: BenFreedomWalker",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,108,360,24,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
-        CreateWindowW(L"STATIC",L"1oplayer repository",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,136,360,24,window,(HMENU)ID_LINK_REPO,instance,NULL);
-        CreateWindowW(L"STATIC",L"Report an issue",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,164,360,24,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
+        CreateWindowW(L"STATIC",L"1oplayer",WS_CHILD|WS_VISIBLE,12,12,300,18,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"Copyright (C) BenFreedomWalker",WS_CHILD|WS_VISIBLE,12,34,300,18,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"GNU General Public License, version 3",WS_CHILD|WS_VISIBLE,12,62,300,18,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"No warranty is provided with this program.",WS_CHILD|WS_VISIBLE,12,82,300,18,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"View GPL-3.0 license",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,104,300,18,window,(HMENU)ID_LINK_LICENSE,instance,NULL);
+        CreateWindowW(L"STATIC",L"GitHub: BenFreedomWalker",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,128,300,18,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
+        CreateWindowW(L"STATIC",L"1oplayer repository",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,148,300,18,window,(HMENU)ID_LINK_REPO,instance,NULL);
+        CreateWindowW(L"STATIC",L"Report an issue",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,168,300,18,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
         return 0;
     }
     if(message==WM_COMMAND && HIWORD(wp)==STN_CLICKED) {
@@ -137,6 +140,7 @@ static LRESULT CALLBACK about_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
         case ID_LINK_PROFILE: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker",NULL,NULL,SW_SHOWNORMAL);break;
         case ID_LINK_REPO: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer",NULL,NULL,SW_SHOWNORMAL);break;
         case ID_LINK_ISSUES: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer/issues",NULL,NULL,SW_SHOWNORMAL);break;
+        case ID_LINK_LICENSE: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer/blob/main/LICENSE",NULL,NULL,SW_SHOWNORMAL);break;
         }
         return 0;
     }
@@ -154,10 +158,10 @@ static void show_about(HWND owner)
     wc.lpfnWndProc=about_proc;wc.hInstance=instance;wc.lpszClassName=L"1oplayerAbout";
     wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     RegisterClassW(&wc);
-    about_window=CreateWindowExW(WS_EX_DLGMODALFRAME,L"1oplayerAbout",L"About 1oplayer",
-        WS_CAPTION|WS_SYSMENU|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,440,245,
+    about_window=CreateWindowExW(WS_EX_DLGMODALFRAME,L"1oplayerAbout",L"About",
+        WS_CAPTION|WS_SYSMENU|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,340,235,
         owner,NULL,instance,NULL);
-    if(about_window) { ShowWindow(about_window,SW_SHOW);UpdateWindow(about_window); }
+    if(about_window) { SetWindowTextW(about_window,L"About 1oplayer");ShowWindow(about_window,SW_SHOW);UpdateWindow(about_window); }
 }
 
 static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPARAM lp)
@@ -184,7 +188,7 @@ static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPAR
 static HWND make_transport_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x)
 {
     return CreateWindowW(L"BUTTON",glyph,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-        x,151,48,34,parent,(HMENU)(INT_PTR)id,instance,NULL);
+        x,119,34,26,parent,(HMENU)(INT_PTR)id,instance,NULL);
 }
 
 static HMENU create_menu(void)
@@ -214,15 +218,15 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         SetMenu(window,create_menu());
         options_menu=GetSubMenu(GetMenu(window),1);
         status_text=CreateWindowA("STATIC","No file loaded",WS_CHILD|WS_VISIBLE|SS_LEFT,
-            12,24,456,26,window,NULL,instance,NULL);
+            10,20,340,20,window,NULL,instance,NULL);
         seek_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
-            12,79,456,34,window,(HMENU)ID_SEEK,instance,NULL);
+            10,59,340,28,window,(HMENU)ID_SEEK,instance,NULL);
         SendMessage(seek_bar,TBM_SETRANGE,TRUE,MAKELONG(0,1000));
-        previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",132);
-        make_transport_button(window,instance,ID_PLAY,L"\x25B6",184);
-        make_transport_button(window,instance,ID_PAUSE,L"\x2016",236);
-        make_transport_button(window,instance,ID_STOP,L"\x25A0",288);
-        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",340);
+        previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",92);
+        make_transport_button(window,instance,ID_PLAY,L"\x25B6",130);
+        make_transport_button(window,instance,ID_PAUSE,L"\x2016",168);
+        make_transport_button(window,instance,ID_STOP,L"\x25A0",206);
+        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",244);
         previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         SetTimer(window,TIMER_REFRESH,200,NULL);
@@ -283,7 +287,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassA(&wc))return 1;
     window=CreateWindowA("1oplayerWindow","1oplayer",WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT,CW_USEDEFAULT,500,245,NULL,NULL,instance,NULL);
+        CW_USEDEFAULT,CW_USEDEFAULT,380,190,NULL,NULL,instance,NULL);
     if(!window)return 1;
     ShowWindow(window,show);
     while(GetMessage(&msg,NULL,0,0)>0) { TranslateMessage(&msg);DispatchMessage(&msg); }
