@@ -366,13 +366,16 @@ int main(int argc,char **argv)
             }
         }
         if(prompt_type) {
-            XClearWindow(display,main_window);
+            XSetForeground(display,gc,window_background);
+            XFillRectangle(display,back_buffer,gc,0,0,WINDOW_WIDTH,WINDOW_HEIGHT);
             draw_menu();
-            XDrawString(display,main_window,gc,12,55,
+            XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
+            XDrawString(display,back_buffer,gc,12,55,
                 prompt_type==1?"Enter file path and press Enter:":"Enter folder path and press Enter:",
                 prompt_type==1?34:36);
-            XDrawRectangle(display,main_window,gc,12,68,356,24);
-            XDrawString(display,main_window,gc,18,85,path_input,(int)path_length);
+            XDrawRectangle(display,back_buffer,gc,12,68,276,24);
+            XDrawString(display,back_buffer,gc,18,85,path_input,(int)path_length);
+            XCopyArea(display,back_buffer,main_window,gc,0,0,WINDOW_WIDTH,WINDOW_HEIGHT,0,0);
         } else draw_interface();
     }
     player_close();
