@@ -23,6 +23,9 @@ int player_play(void);
 int player_pause(void);
 int player_stop(void);
 int player_seek(double seconds);
+int player_seek_relative(double seconds);
+int player_next(void);
+int player_previous(void);
 void player_close(void);
 
 void player_set_shuffle(int enabled);
