@@ -284,7 +284,7 @@ int main(int argc,char **argv)
                 } else if(ev.xbutton.y>=BAR_Y-12&&ev.xbutton.y<=BAR_Y+12) {
                     dragging=1;drag_x=ev.xbutton.x;
                 } else if(ev.xbutton.y>=BUTTON_Y-3&&ev.xbutton.y<=BUTTON_Y+BUTTON_H+4&&
-                          ev.xbutton.x>=VOLUME_LEFT-24) {
+                          ev.xbutton.x>=VOLUME_LEFT&&ev.xbutton.x<=VOLUME_RIGHT) {
                     dragging_volume=1;
                     { int x=ev.xbutton.x;int v=(x-VOLUME_LEFT)*100/(VOLUME_RIGHT-VOLUME_LEFT);
                       if(v<0)v=0;if(v>100)v=100;player_set_volume(v); }
