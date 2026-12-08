@@ -232,7 +232,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         play_button=make_transport_button(window,instance,ID_PLAY,L"\x25B6",39);
         make_transport_button(window,instance,ID_STOP,L"\x25A0",68);
         next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",97);
-        CreateWindowW(L"STATIC",L"\x266B",WS_CHILD|WS_VISIBLE|SS_CENTER,130,98,16,22,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"\x25C0))",WS_CHILD|WS_VISIBLE|SS_CENTER,130,98,18,22,window,NULL,instance,NULL);
         volume_text=CreateWindowA("STATIC","100%",WS_CHILD|WS_VISIBLE|SS_CENTER,151,76,90,16,window,NULL,instance,NULL);
         volume_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
             150,94,112,28,window,(HMENU)ID_VOLUME,instance,NULL);
@@ -301,6 +301,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     InitCommonControlsEx(&controls);
     ZeroMemory(&wc,sizeof(wc));
     wc.lpfnWndProc=window_proc;wc.hInstance=instance;wc.lpszClassName="1oplayerWindow";
+    wc.hIcon=LoadIconA(instance,MAKEINTRESOURCEA(1));
     wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassA(&wc))return 1;
     window=CreateWindowA("1oplayerWindow","1oplayer",WS_OVERLAPPEDWINDOW,
