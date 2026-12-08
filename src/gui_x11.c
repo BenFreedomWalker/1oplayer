@@ -30,6 +30,7 @@ static int dragging,drag_x,running=1,marquee_offset;
 static int held_direction,hold_ticks,hold_elapsed;
 static XFontStruct *font_info;
 static XFontSet font_set;
+static unsigned long button_background;
 
 static int bar_value_from_x(int x)
 {
@@ -50,7 +51,7 @@ static int button_at(int x,int y)
 static void draw_button(Display *d,Window w,GC gc,int id,int pressed)
 {
     int x=button_x[id],y=BUTTON_Y;
-    XSetForeground(d,gc,WhitePixel(d,DefaultScreen(d)));
+    XSetForeground(d,gc,button_background);
     XFillRectangle(d,w,gc,x,y,BUTTON_W,BUTTON_H);
     XSetForeground(d,gc,BlackPixel(d,DefaultScreen(d)));
     XDrawRectangle(d,w,gc,x,y,BUTTON_W-1,BUTTON_H-1);
@@ -108,7 +109,6 @@ static void draw_interface(Display *d,Window w,GC gc)
             if(player_get_repeat_mode()==PLAYER_REPEAT_ALL)label="↻∞";
             else if(player_get_repeat_mode()==PLAYER_REPEAT_ONE)label="↻₁";
         }
-        if(font_set)Xutf8DrawString(d,w,font_set,gc,button_x[i]+BUTTON_W/2-9,BUTTON_Y+25,label,(int)strlen(label));
         draw_button(d,w,gc,i,0);
         if(font_set)Xutf8DrawString(d,w,font_set,gc,button_x[i]+BUTTON_W/2-9,BUTTON_Y+25,label,(int)strlen(label));
         else XDrawString(d,w,gc,button_x[i]+BUTTON_W/2-6,BUTTON_Y+25,label,(int)strlen(label));
@@ -135,6 +135,12 @@ int main(int argc,char **argv)
     XMapWindow(d,w);
     gc=XCreateGC(d,w,0,NULL);
     font_info=XQueryFont(d,XGContextFromGC(gc));
+    {
+        XColor exact,screen_color;
+        if(XAllocNamedColor(d,DefaultColormap(d,screen),"gray85",&screen_color,&exact))
+            button_background=screen_color.pixel;
+        else button_background=WhitePixel(d,screen);
+    }
     {
         char **missing=NULL;
         int missing_count=0;
