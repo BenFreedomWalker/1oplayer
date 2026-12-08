@@ -18,6 +18,7 @@
 #define ID_ABOUT 1014
 #define ID_EXIT 1015
 #define ID_VOLUME 1016
+#define ID_MUTE 1017
 #define ID_PREVIOUS 1005
 #define ID_PLAY 1006
 #define ID_PAUSE 1007
@@ -32,42 +33,65 @@
 #define TIMER_HOLD 2
 #define LABEL_CHARS 64
 
-static HWND status_text,seek_bar,volume_bar,volume_text,previous_button,next_button,play_button,about_window;
+static HWND status_text,seek_bar,volume_bar,volume_text,mute_button,previous_button,next_button,play_button,about_window;
 static HMENU options_menu;
 static int dragging_seek,held_direction,hold_ticks;
 static char last_track[MAX_PATH];
 static unsigned int marquee_tick,marquee_offset;
-static WNDPROC previous_proc,next_proc;
+static WNDPROC previous_proc,next_proc,status_proc;
 
 static void update_track_label(void)
 {
     const char *name=player_get_track_name();
-    char display[LABEL_CHARS+1];
-    size_t length,i;
     if(!name)name="No file loaded";
     if(strcmp(last_track,name)!=0) {
         strncpy(last_track,name,sizeof(last_track)-1);
         last_track[sizeof(last_track)-1]='\0';
-        marquee_offset=marquee_tick=0;
+        marquee_offset=0;
+        InvalidateRect(status_text,NULL,TRUE);
     }
-    length=strlen(name);
-    if(length<=LABEL_CHARS) { SetWindowTextA(status_text,name); return; }
-    if(++marquee_tick>=2) {
-        marquee_tick=0;
-        marquee_offset=(marquee_offset+1)%(unsigned int)(length+4);
+}
+
+static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM lp)
+{
+    if(message==WM_PAINT) {
+        PAINTSTRUCT ps;
+        RECT rc;
+        HDC dc=BeginPaint(control,&ps);
+        char text[MAX_PATH];
+        SIZE extent;
+        const char *name=player_get_track_name();
+        int width,x,gap=48;
+        if(!name)name="No file loaded";
+        strncpy(text,name,sizeof(text)-1);
+        text[sizeof(text)-1]='\0';
+        GetClientRect(control,&rc);
+        width=rc.right-rc.left;
+        SetBkMode(dc,TRANSPARENT);
+        GetTextExtentPoint32A(dc,text,(int)strlen(text),&extent);
+        if(extent.cx<=width) {
+            TextOutA(dc,0,1,text,(int)strlen(text));
+        } else {
+            int cycle=extent.cx+gap;
+            x=width-(int)(marquee_offset%(unsigned int)cycle);
+            TextOutA(dc,x,1,text,(int)strlen(text));
+            TextOutA(dc,x+cycle,1,text,(int)strlen(text));
+        }
+        EndPaint(control,&ps);
+        return 0;
     }
-    for(i=0;i<LABEL_CHARS;++i) {
-        unsigned int at=(marquee_offset+(unsigned int)i)%(unsigned int)(length+4);
-        display[i]=at<length?name[at]:' ';
-    }
-    display[LABEL_CHARS]='\0';
-    SetWindowTextA(status_text,display);
+    return CallWindowProc(status_proc,control,message,wp,lp);
 }
 
 static void update_play_button(void)
 {
     if (play_button)
-        SetWindowTextW(play_button,player_get_state()==PLAYER_PLAYING?L"\x23F8":L"\x25B6");
+        SetWindowTextW(play_button,player_get_state()==PLAYER_PLAYING?L"||":L">");
+}
+
+static void update_mute_button(void)
+{
+    if(mute_button)SetWindowTextW(mute_button,player_get_muted()?L"x))":L")))");
 }
 
 static void update_progress(void)
@@ -232,21 +256,24 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         play_button=make_transport_button(window,instance,ID_PLAY,L"\x25B6",39);
         make_transport_button(window,instance,ID_STOP,L"\x25A0",68);
         next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",97);
-        CreateWindowW(L"STATIC",L"\x25C0))",WS_CHILD|WS_VISIBLE|SS_CENTER,130,98,18,22,window,NULL,instance,NULL);
-        volume_text=CreateWindowA("STATIC","100%",WS_CHILD|WS_VISIBLE|SS_CENTER,151,76,90,16,window,NULL,instance,NULL);
+        mute_button=CreateWindowW(L"BUTTON",L")))",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,130,98,24,22,window,(HMENU)ID_MUTE,instance,NULL);
+        volume_text=CreateWindowA("STATIC","100%",WS_CHILD|WS_VISIBLE|SS_CENTER,157,76,90,16,window,NULL,instance,NULL);
         volume_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
-            150,94,112,28,window,(HMENU)ID_VOLUME,instance,NULL);
+            156,94,106,28,window,(HMENU)ID_VOLUME,instance,NULL);
         SendMessage(volume_bar,TBM_SETRANGE,TRUE,MAKELONG(0,100));
         SendMessage(volume_bar,TBM_SETPOS,TRUE,player_get_volume());
+        status_proc=(WNDPROC)SetWindowLongPtr(status_text,GWLP_WNDPROC,(LONG_PTR)ticker_proc);
         previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         SetTimer(window,TIMER_REFRESH,200,NULL);
         update_modes(window);
-        update_play_button();
+        update_play_button();update_mute_button();
         return 0;
     }
     case WM_TIMER:
-        if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button(); }
+        if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button();update_mute_button();
+            if(player_get_state()==PLAYER_PLAYING && strlen(player_get_track_name()?player_get_track_name():"")>30) { marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE); }
+        }
         else if(wp==TIMER_HOLD&&held_direction) {
             ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
         }
@@ -277,6 +304,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         case ID_EXIT: DestroyWindow(window);break;
         case ID_PREVIOUS: if(hold_ticks==0)player_previous();break;
         case ID_NEXT: if(hold_ticks==0)player_next();break;
+        case ID_MUTE: player_set_muted(!player_get_muted());update_mute_button();break;
         case ID_PLAY:
             if(player_get_state()==PLAYER_PLAYING)player_pause();else player_play();
             update_play_button();break;
