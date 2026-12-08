@@ -28,6 +28,8 @@ int player_next(void);
 int player_previous(void);
 void player_set_volume(int percent);
 int player_get_volume(void);
+void player_set_muted(int muted);
+int player_get_muted(void);
 void player_close(void);
 
 void player_set_shuffle(int enabled);
