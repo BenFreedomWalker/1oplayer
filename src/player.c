@@ -453,3 +453,92 @@ double player_get_duration(void)
 {
     return decoder ? opus_decoder_duration(decoder) : 0.0;
 }
+
+
+int player_seek_relative(double seconds)
+{
+    double target;
+    double duration;
+    if (!decoder)
+        return -1;
+    target = player_get_position() + seconds;
+    duration = player_get_duration();
+    if (target < 0.0)
+        target = 0.0;
+    if (duration > 0.0 && target > duration)
+        target = duration;
+    return player_seek(target);
+}
+
+static int navigate_track(int direction)
+{
+    int target;
+    int was_playing = state == PLAYER_PLAYING;
+    if (!decoder || playlist_count <= 0 || playlist_index < 0)
+        return -1;
+
+    player_stop();
+    if (direction > 0) {
+        if (shuffle_enabled && shuffle_order) {
+            if (shuffle_position + 1 < playlist_count) {
+                ++shuffle_position;
+                target = shuffle_order[shuffle_position];
+            } else if (repeat_mode == PLAYER_REPEAT_ALL && playlist_count > 1) {
+                if (build_shuffle_order(1) != 0)
+                    return -1;
+                shuffle_position = 1;
+                target = shuffle_order[shuffle_position];
+            } else {
+                target = playlist_index;
+            }
+        } else {
+            target = playlist_index + 1;
+            if (target >= playlist_count) {
+                if (repeat_mode == PLAYER_REPEAT_ALL)
+                    target = 0;
+                else
+                    target = playlist_index;
+            }
+        }
+    } else {
+        if (shuffle_enabled && shuffle_order) {
+            if (shuffle_position > 0) {
+                --shuffle_position;
+                target = shuffle_order[shuffle_position];
+            } else if (repeat_mode == PLAYER_REPEAT_ALL && playlist_count > 1) {
+                target = shuffle_order[playlist_count - 1];
+                shuffle_position = playlist_count - 1;
+            } else {
+                target = playlist_index;
+            }
+        } else {
+            target = playlist_index - 1;
+            if (target < 0) {
+                if (repeat_mode == PLAYER_REPEAT_ALL)
+                    target = playlist_count - 1;
+                else
+                    target = playlist_index;
+            }
+        }
+    }
+
+    if (target == playlist_index) {
+        if (opus_decoder_seek(decoder, 0.0) != 0)
+            return -1;
+    } else if (open_playlist_index(target) != 0) {
+        return -1;
+    }
+    return was_playing ? player_play() : 0;
+}
+
+int player_next(void)
+{
+    return navigate_track(1);
+}
+
+int player_previous(void)
+{
+    if (decoder && player_get_position() > 3.0)
+        return player_seek(0.0);
+    return navigate_track(-1);
+}
