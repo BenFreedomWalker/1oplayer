@@ -305,7 +305,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassA(&wc))return 1;
     window=CreateWindowA("1oplayerWindow","1oplayer",WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT,CW_USEDEFAULT,300,165,NULL,NULL,instance,NULL);
+        CW_USEDEFAULT,CW_USEDEFAULT,300,180,NULL,NULL,instance,NULL);
     if(!window)return 1;
     ShowWindow(window,show);
     while(GetMessage(&msg,NULL,0,0)>0) { TranslateMessage(&msg);DispatchMessage(&msg); }
