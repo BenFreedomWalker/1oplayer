@@ -37,7 +37,8 @@ static HWND status_text,seek_bar,volume_bar,volume_text,mute_button,previous_but
 static HMENU options_menu;
 static int dragging_seek,held_direction,hold_ticks;
 static char last_track[MAX_PATH];
-static unsigned int marquee_tick,marquee_offset;
+static unsigned int marquee_tick;
+static int marquee_offset,marquee_direction=1;
 static WNDPROC previous_proc,next_proc,status_proc;
 
 static void update_track_label(void)
@@ -48,6 +49,7 @@ static void update_track_label(void)
         strncpy(last_track,name,sizeof(last_track)-1);
         last_track[sizeof(last_track)-1]='\0';
         marquee_offset=0;
+        marquee_direction=1;
         InvalidateRect(status_text,NULL,TRUE);
     }
 }
@@ -80,10 +82,8 @@ static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM l
         if(extent.cx<=width) {
             ExtTextOutA(dc,0,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
         } else {
-            int cycle=extent.cx+gap;
-            x=width-(int)(marquee_offset%(unsigned int)cycle);
+            x=-marquee_offset;
             ExtTextOutA(dc,x,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
-            ExtTextOutA(dc,x+cycle,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
         }
         EndPaint(control,&ps);
         return 0;
@@ -352,7 +352,36 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
     }
     case WM_TIMER:
         if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button();update_mute_button();
-            marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE);
+            {
+                const char *name=player_get_track_name();
+                SIZE extent;
+                RECT rc;
+                HDC dc=GetDC(status_text);
+                int max_offset=0;
+                if(name && dc) {
+                    HFONT font=(HFONT)SendMessage(status_text,WM_GETFONT,0,0);
+                    if(font)SelectObject(dc,font);
+                    GetTextExtentPoint32A(dc,name,(int)strlen(name),&extent);
+                    GetClientRect(status_text,&rc);
+                    max_offset=extent.cx-(rc.right-rc.left);
+                    if(max_offset<0)max_offset=0;
+                }
+                if(dc)ReleaseDC(status_text,dc);
+                if(max_offset>0) {
+                    marquee_offset+=marquee_direction*2;
+                    if(marquee_offset>=max_offset) {
+                        marquee_offset=max_offset;
+                        marquee_direction=-1;
+                    } else if(marquee_offset<=0) {
+                        marquee_offset=0;
+                        marquee_direction=1;
+                    }
+                } else {
+                    marquee_offset=0;
+                    marquee_direction=1;
+                }
+                InvalidateRect(status_text,NULL,TRUE);
+            }
         }
         else if(wp==TIMER_HOLD&&held_direction) {
             ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
