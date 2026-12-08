@@ -11,20 +11,20 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define WINDOW_WIDTH 480
-#define WINDOW_HEIGHT 250
-#define BAR_LEFT 18
-#define BAR_RIGHT (WINDOW_WIDTH-18)
-#define BAR_Y 132
-#define NAME_LEFT 18
-#define NAME_RIGHT (WINDOW_WIDTH-18)
-#define NAME_Y 70
-#define BUTTON_Y 188
-#define BUTTON_W 48
-#define BUTTON_H 38
+#define WINDOW_WIDTH 380
+#define WINDOW_HEIGHT 190
+#define BAR_LEFT 12
+#define BAR_RIGHT (WINDOW_WIDTH-12)
+#define BAR_Y 98
+#define NAME_LEFT 12
+#define NAME_RIGHT (WINDOW_WIDTH-12)
+#define NAME_Y 55
+#define BUTTON_Y 142
+#define BUTTON_W 34
+#define BUTTON_H 26
 
 enum { BTN_PREVIOUS, BTN_PLAY, BTN_PAUSE, BTN_STOP, BTN_NEXT, BTN_COUNT };
-static int button_x[BTN_COUNT]={120,176,232,288,344};
+static int button_x[BTN_COUNT]={90,130,170,210,250};
 static const char *button_text[BTN_COUNT]={"◀|","▶","Ⅱ","■","|▶"};
 static int dragging,drag_x,running=1,marquee_offset;
 static int held_direction,hold_ticks,hold_elapsed;
@@ -63,9 +63,9 @@ static void launch_url(const char *url)
 static void show_about(void)
 {
     if(about_open) { XMapRaised(display,about_window);return; }
-    about_window=XCreateSimpleWindow(display,DefaultRootWindow(display),180,160,390,190,1,
+    about_window=XCreateSimpleWindow(display,DefaultRootWindow(display),180,160,320,180,1,
         BlackPixel(display,DefaultScreen(display)),WhitePixel(display,DefaultScreen(display)));
-    XStoreName(display,about_window,"About 1oplayer");
+    XStoreName(display,about_window,"About");
     XSelectInput(display,about_window,ExposureMask|ButtonPressMask|StructureNotifyMask);
     XMapWindow(display,about_window);
     about_open=1;
@@ -73,12 +73,14 @@ static void show_about(void)
 
 static void draw_about(void)
 {
-    XDrawString(display,about_window,gc,18,30,"1oplayer",8);
-    XDrawString(display,about_window,gc,18,55,"Copyright (C) BenFreedomWalker",31);
-    XDrawString(display,about_window,gc,18,80,"GNU General Public License version 3",36);
-    XDrawString(display,about_window,gc,18,112,"GitHub: BenFreedomWalker",24);
-    XDrawString(display,about_window,gc,18,137,"Repository: github.com/BenFreedomWalker/1oplayer",49);
-    XDrawString(display,about_window,gc,18,162,"Report issue: github.com/BenFreedomWalker/1oplayer/issues",57);
+    XDrawString(display,about_window,gc,12,24,"1oplayer",8);
+    XDrawString(display,about_window,gc,12,44,"Copyright (C) BenFreedomWalker",31);
+    XDrawString(display,about_window,gc,12,64,"GNU General Public License, version 3",38);
+    XDrawString(display,about_window,gc,12,84,"No warranty is provided with this program.",43);
+    XDrawString(display,about_window,gc,12,106,"View GPL-3.0 license",20);
+    XDrawString(display,about_window,gc,12,126,"GitHub: BenFreedomWalker",24);
+    XDrawString(display,about_window,gc,12,146,"Repository: github.com/BenFreedomWalker/1oplayer",49);
+    XDrawString(display,about_window,gc,12,166,"Report issue: github.com/BenFreedomWalker/1oplayer/issues",57);
 }
 
 static void draw_button(int id)
@@ -93,10 +95,10 @@ static void draw_button(int id)
     XDrawLine(display,main_window,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
     XDrawLine(display,main_window,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
     if(font_set)
-        Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-9,y+25,
+        Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-7,y+18,
                         button_text[id],(int)strlen(button_text[id]));
     else
-        XDrawString(display,main_window,gc,x+BUTTON_W/2-6,y+25,
+        XDrawString(display,main_window,gc,x+BUTTON_W/2-5,y+18,
                     button_text[id],(int)strlen(button_text[id]));
 }
 
@@ -105,27 +107,27 @@ static void draw_menu(void)
     XSetForeground(display,gc,WhitePixel(display,DefaultScreen(display)));
     XFillRectangle(display,main_window,gc,0,0,WINDOW_WIDTH,25);
     XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
-    XDrawString(display,main_window,gc,12,17,"File",4);
-    XDrawString(display,main_window,gc,64,17,"Options",7);
-    XDrawString(display,main_window,gc,142,17,"Help",4);
+    XDrawString(display,main_window,gc,8,16,"File",4);
+    XDrawString(display,main_window,gc,48,16,"Options",7);
+    XDrawString(display,main_window,gc,112,16,"Help",4);
     if(open_menu) {
-        int x=open_menu==1?6:open_menu==2?58:136;
-        int width=open_menu==1?132:open_menu==2?150:110;
+        int x=open_menu==1?4:open_menu==2?44:108;
+        int width=open_menu==1?112:open_menu==2?126:96;
         int rows=open_menu==1?3:open_menu==2?4:1;
         XSetForeground(display,gc,WhitePixel(display,DefaultScreen(display)));
         XFillRectangle(display,main_window,gc,x,24,width,rows*24+4);
         XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
         XDrawRectangle(display,main_window,gc,x,24,width,rows*24+4);
         if(open_menu==1) {
-            XDrawString(display,main_window,gc,x+8,43,"Open file...",12);
-            XDrawString(display,main_window,gc,x+8,67,"Open folder...",14);
-            XDrawString(display,main_window,gc,x+8,91,"Quit",4);
+            XDrawString(display,main_window,gc,x+6,41,"Open file...",12);
+            XDrawString(display,main_window,gc,x+6,61,"Open folder...",14);
+            XDrawString(display,main_window,gc,x+6,81,"Quit",4);
         } else if(open_menu==2) {
             XDrawString(display,main_window,gc,x+8,43,player_get_shuffle()?"[x] Shuffle":"[ ] Shuffle",11);
             XDrawString(display,main_window,gc,x+8,67,"Repeat: Off",11);
             XDrawString(display,main_window,gc,x+8,91,"Repeat: Folder",14);
-            XDrawString(display,main_window,gc,x+8,115,"Repeat: One",11);
-        } else XDrawString(display,main_window,gc,x+8,43,"About 1oplayer",13);
+            XDrawString(display,main_window,gc,x+6,101,"Repeat: One",11);
+        } else XDrawString(display,main_window,gc,x+8,43,"About",5);
     }
 }
 
@@ -161,7 +163,7 @@ static void draw_interface(void)
     XDrawRectangle(display,main_window,gc,BAR_LEFT,BAR_Y-5,BAR_RIGHT-BAR_LEFT,10);
     if(fill>BAR_LEFT)XFillRectangle(display,main_window,gc,BAR_LEFT+1,BAR_Y-4,(unsigned int)(fill-BAR_LEFT),8);
     snprintf(text,sizeof(text),"%.1f / %.1f sec",dragging?duration*progress/1000.0:position,duration);
-    XDrawString(display,main_window,gc,BAR_LEFT,159,text,(int)strlen(text));
+    XDrawString(display,main_window,gc,BAR_LEFT,119,text,(int)strlen(text));
     for(i=0;i<BTN_COUNT;++i)draw_button(i);
 }
 
@@ -225,15 +227,16 @@ int main(int argc,char **argv)
                 else draw_interface();
             } else if(ev.type==ButtonPress) {
                 if(ev.xbutton.window==about_window) {
-                    if(ev.xbutton.y>=100&&ev.xbutton.y<126)launch_url("https://github.com/BenFreedomWalker");
-                    else if(ev.xbutton.y>=126&&ev.xbutton.y<151)launch_url("https://github.com/BenFreedomWalker/1oplayer");
-                    else if(ev.xbutton.y>=151)launch_url("https://github.com/BenFreedomWalker/1oplayer/issues");
+                    if(ev.xbutton.y>=100&&ev.xbutton.y<120)launch_url("https://github.com/BenFreedomWalker/1oplayer/blob/main/LICENSE");
+                    else if(ev.xbutton.y>=120&&ev.xbutton.y<140)launch_url("https://github.com/BenFreedomWalker");
+                    else if(ev.xbutton.y>=140&&ev.xbutton.y<160)launch_url("https://github.com/BenFreedomWalker/1oplayer");
+                    else if(ev.xbutton.y>=160)launch_url("https://github.com/BenFreedomWalker/1oplayer/issues");
                 } else if(ev.xbutton.y<24) {
-                    if(ev.xbutton.x<55)open_menu=1;
-                    else if(ev.xbutton.x<130)open_menu=2;
+                    if(ev.xbutton.x<40)open_menu=1;
+                    else if(ev.xbutton.x<102)open_menu=2;
                     else open_menu=3;
                 } else if(open_menu) {
-                    int row=(ev.xbutton.y-24)/24;
+                    int row=(ev.xbutton.y-24)/20;
                     if(open_menu==1) {
                         if(row==0)start_path_prompt(1);
                         else if(row==1)start_path_prompt(2);
@@ -294,11 +297,11 @@ int main(int argc,char **argv)
         if(prompt_type) {
             XClearWindow(display,main_window);
             draw_menu();
-            XDrawString(display,main_window,gc,18,70,
+            XDrawString(display,main_window,gc,12,55,
                 prompt_type==1?"Enter file path and press Enter:":"Enter folder path and press Enter:",
                 prompt_type==1?34:36);
-            XDrawRectangle(display,main_window,gc,18,88,444,28);
-            XDrawString(display,main_window,gc,24,107,path_input,(int)path_length);
+            XDrawRectangle(display,main_window,gc,12,68,356,24);
+            XDrawString(display,main_window,gc,18,85,path_input,(int)path_length);
         } else draw_interface();
     }
     player_close();
