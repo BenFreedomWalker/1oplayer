@@ -25,16 +25,28 @@ int audio_init(void)
 
 int audio_write(const int16_t *samples, size_t frames)
 {
-    snd_pcm_sframes_t written;
+    size_t offset = 0;
 
-    if (!output)
+    if (!output || !samples)
         return -1;
 
-    written = snd_pcm_writei(output, samples, frames);
-    if (written < 0)
-        written = snd_pcm_recover(output, (int)written, 1);
+    while (offset < frames) {
+        snd_pcm_sframes_t written;
+        written = snd_pcm_writei(output,
+                                 samples + offset * PLAYER_CHANNELS,
+                                 frames - offset);
+        if (written < 0) {
+            written = snd_pcm_recover(output, (int)written, 1);
+            if (written < 0)
+                return -1;
+        } else if (written == 0) {
+            return -1;
+        } else {
+            offset += (size_t)written;
+        }
+    }
 
-    return written < 0 ? -1 : 0;
+    return 0;
 }
 
 void audio_drain(void)
