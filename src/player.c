@@ -37,6 +37,7 @@ static int playlist_index = -1;
 static int *shuffle_order;
 static int shuffle_position;
 static int shuffle_enabled;
+static int random_seeded;
 static player_repeat_mode repeat_mode = PLAYER_REPEAT_OFF;
 
 static char *duplicate_string(const char *value)
