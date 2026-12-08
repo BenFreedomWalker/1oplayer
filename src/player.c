@@ -40,6 +40,7 @@ static int shuffle_enabled;
 static int random_seeded;
 static player_repeat_mode repeat_mode = PLAYER_REPEAT_OFF;
 static volatile int volume_percent = 100;
+static volatile int muted;
 
 static char *duplicate_string(const char *value)
 {
@@ -225,10 +226,10 @@ static THREAD_RETURN playback_worker(THREAD_ARG unused)
             break;
         }
 
-        if (volume_percent != 100) {
+        if (muted || volume_percent != 100) {
             long i;
             for (i = 0; i < frames * PLAYER_CHANNELS; ++i)
-                samples[i] = (int16_t)((long)samples[i] * volume_percent / 100);
+                samples[i] = muted ? 0 : (int16_t)((long)samples[i] * volume_percent / 100);
         }
 
         if (audio_write(samples, (size_t)frames) != 0)
@@ -560,4 +561,14 @@ void player_set_volume(int percent)
 int player_get_volume(void)
 {
     return volume_percent;
+}
+
+void player_set_muted(int value)
+{
+    muted = value != 0;
+}
+
+int player_get_muted(void)
+{
+    return muted;
 }
