@@ -36,8 +36,7 @@ int audio_write(const int16_t *samples, size_t frames)
                                  samples + offset * PLAYER_CHANNELS,
                                  frames - offset);
         if (written < 0) {
-            written = snd_pcm_recover(output, (int)written, 1);
-            if (written < 0)
+            if (snd_pcm_recover(output, (int)written, 1) < 0)
                 return -1;
         } else if (written == 0) {
             return -1;
