@@ -298,17 +298,23 @@ int main(int argc,char **argv)
                     else if(ev.xbutton.x<102)open_menu=2;
                     else open_menu=3;
                 } else if(open_menu) {
-                    int row=(ev.xbutton.y-24)/20;
-                    if(open_menu==1) {
-                        if(row==0)start_path_prompt(1);
-                        else if(row==1)start_path_prompt(2);
-                        else if(row==2)running=0;
-                    } else if(open_menu==2) {
-                        if(row==0)player_set_shuffle(!player_get_shuffle());
-                        else if(row==1)player_set_repeat_mode(PLAYER_REPEAT_OFF);
-                        else if(row==2)player_set_repeat_mode(PLAYER_REPEAT_ALL);
-                        else if(row==3)player_set_repeat_mode(PLAYER_REPEAT_ONE);
-                    } else if(row==0)show_about();
+                    int menu_x=open_menu==1?4:open_menu==2?44:108;
+                    int menu_width=open_menu==1?112:open_menu==2?126:96;
+                    int menu_rows=open_menu==1?3:open_menu==2?4:1;
+                    if(ev.xbutton.x>=menu_x&&ev.xbutton.x<menu_x+menu_width&&
+                       ev.xbutton.y>=25&&ev.xbutton.y<25+menu_rows*20+4) {
+                        int row=(ev.xbutton.y-25)/20;
+                        if(open_menu==1) {
+                            if(row==0)start_path_prompt(1);
+                            else if(row==1)start_path_prompt(2);
+                            else if(row==2)running=0;
+                        } else if(open_menu==2) {
+                            if(row==0)player_set_shuffle(!player_get_shuffle());
+                            else if(row==1)player_set_repeat_mode(PLAYER_REPEAT_OFF);
+                            else if(row==2)player_set_repeat_mode(PLAYER_REPEAT_ALL);
+                            else if(row==3)player_set_repeat_mode(PLAYER_REPEAT_ONE);
+                        } else if(row==0)show_about();
+                    }
                     open_menu=0;
                 } else if(ev.xbutton.y>=BAR_Y-12&&ev.xbutton.y<=BAR_Y+12) {
                     dragging=1;drag_x=ev.xbutton.x;
