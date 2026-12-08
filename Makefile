@@ -24,7 +24,7 @@ COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp,$(TARGET)),)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
-LDLIBS += -lwinmm -lcomdlg32
+LDLIBS += -lwinmm -lcomdlg32 -lcomctl32
 LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 else
 CPPFLAGS += -D_DEFAULT_SOURCE
