@@ -33,6 +33,8 @@ static int thread_started;
 static char **playlist;
 static int playlist_count;
 static int playlist_index = -1;
+static int *shuffle_order;
+static int shuffle_position;
 static int shuffle_enabled;
 static player_repeat_mode repeat_mode = PLAYER_REPEAT_OFF;
 
@@ -51,6 +53,9 @@ static void clear_playlist(void)
     for (i = 0; i < playlist_count; ++i)
         free(playlist[i]);
     free(playlist);
+    free(shuffle_order);
+    shuffle_order = NULL;
+    shuffle_position = 0;
     playlist = NULL;
     playlist_count = 0;
     playlist_index = -1;
@@ -118,6 +123,37 @@ static int open_playlist_index(int index)
     return 0;
 }
 
+static int build_shuffle_order(int keep_current)
+{
+    int i;
+    int start = 0;
+
+    free(shuffle_order);
+    shuffle_order = NULL;
+    shuffle_position = 0;
+    if (!shuffle_enabled || playlist_count <= 0)
+        return 0;
+
+    shuffle_order = (int *)malloc((size_t)playlist_count * sizeof(*shuffle_order));
+    if (!shuffle_order)
+        return -1;
+
+    if (keep_current && playlist_index >= 0 && playlist_index < playlist_count) {
+        shuffle_order[0] = playlist_index;
+        start = 1;
+    }
+    for (i = start; i < playlist_count; ++i)
+        shuffle_order[i] = i;
+
+    for (i = playlist_count - 1; i > start; --i) {
+        int j = start + rand() % (i - start + 1);
+        int temporary = shuffle_order[i];
+        shuffle_order[i] = shuffle_order[j];
+        shuffle_order[j] = temporary;
+    }
+    return 0;
+}
+
 static int advance_track(void)
 {
     int next;
@@ -128,10 +164,22 @@ static int advance_track(void)
         return opus_decoder_seek(decoder, 0.0) == 0;
     }
 
-    if (shuffle_enabled && playlist_count > 1) {
-        next = playlist_index;
-        while (next == playlist_index)
-            next = rand() % playlist_count;
+    if (shuffle_enabled) {
+        if (!shuffle_order && build_shuffle_order(1) != 0)
+            return 0;
+        if (shuffle_position + 1 < playlist_count) {
+            ++shuffle_position;
+            next = shuffle_order[shuffle_position];
+        } else {
+            if (repeat_mode != PLAYER_REPEAT_ALL)
+                return 0;
+            if (playlist_count == 1)
+                return opus_decoder_seek(decoder, 0.0) == 0;
+            if (build_shuffle_order(1) != 0)
+                return 0;
+            shuffle_position = 1;
+            next = shuffle_order[shuffle_position];
+        }
     } else {
         next = playlist_index + 1;
         if (next >= playlist_count) {
@@ -204,7 +252,8 @@ int player_open(const char *filename)
         clear_playlist();
         return -1;
     }
-    if (open_playlist_index(0) != 0) {
+    if (build_shuffle_order(0) != 0 ||
+        open_playlist_index(shuffle_enabled ? shuffle_order[0] : 0) != 0) {
         clear_playlist();
         return -1;
     }
@@ -285,7 +334,8 @@ int player_open_folder(const char *directory)
         return -1;
     }
     qsort(playlist, (size_t)playlist_count, sizeof(*playlist), compare_tracks);
-    if (open_playlist_index(0) != 0) {
+    if (build_shuffle_order(0) != 0 ||
+        open_playlist_index(shuffle_enabled ? shuffle_order[0] : 0) != 0) {
         clear_playlist();
         return -1;
     }
@@ -361,7 +411,14 @@ void player_close(void)
     clear_playlist();
 }
 
-void player_set_shuffle(int enabled) { shuffle_enabled = enabled != 0; }
+void player_set_shuffle(int enabled)
+{
+    shuffle_enabled = enabled != 0;
+    if (playlist_count > 0) {
+        if (build_shuffle_order(1) == 0 && shuffle_enabled)
+            shuffle_position = 0;
+    }
+}
 int player_get_shuffle(void) { return shuffle_enabled; }
 
 void player_set_repeat_mode(player_repeat_mode mode)
