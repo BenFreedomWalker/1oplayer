@@ -37,9 +37,11 @@ int main(int argc, char **argv)
         XNextEvent(display, &event);
         if (event.type == Expose) {
             XDrawString(display, window, gc, 16, 28,
-                        "1oplayer - Ogg Opus", 20);
+                        "1oplayer - Ogg Opus",
+                        (int)strlen("1oplayer - Ogg Opus"));
             XDrawString(display, window, gc, 16, 58,
-                        "Space: play/pause   S: stop   Q: quit", 39);
+                        "Space: play/pause   S: stop   Q: quit",
+                        (int)strlen("Space: play/pause   S: stop   Q: quit"));
             XDrawString(display, window, gc, 16, 88,
                         filename ? filename : "Open files from the command line",
                         (int)strlen(filename ? filename : "Open files from the command line"));
