@@ -80,7 +80,7 @@ linux-x11:
 	$(MAKE) TARGET=linux-x11 BUILD=build/linux-x11 all
 
 $(BUILD)/1oplayer: $(OBJECTS)
-	$(LINK) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
+	$(LINK) $(CFLAGS) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
 
 $(BUILD)/%.o: src/%.c
 	@mkdir -p $(dir $@)
