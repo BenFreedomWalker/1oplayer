@@ -39,6 +39,7 @@ static int shuffle_position;
 static int shuffle_enabled;
 static int random_seeded;
 static player_repeat_mode repeat_mode = PLAYER_REPEAT_OFF;
+static int volume_percent = 100;
 
 static char *duplicate_string(const char *value)
 {
@@ -222,6 +223,12 @@ static THREAD_RETURN playback_worker(THREAD_ARG unused)
             if (advance_track())
                 continue;
             break;
+        }
+
+        if (volume_percent != 100) {
+            long i;
+            for (i = 0; i < frames * PLAYER_CHANNELS; ++i)
+                samples[i] = (int16_t)((long)samples[i] * volume_percent / 100);
         }
 
         if (audio_write(samples, (size_t)frames) != 0)
@@ -541,4 +548,16 @@ int player_previous(void)
     if (decoder && player_get_position() > 3.0)
         return player_seek(0.0);
     return navigate_track(-1);
+}
+
+void player_set_volume(int percent)
+{
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    volume_percent = percent;
+}
+
+int player_get_volume(void)
+{
+    return volume_percent;
 }
