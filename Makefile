@@ -13,6 +13,7 @@ endif
 
 OPUS_CFLAGS ?= $(shell pkg-config --cflags opusfile 2>/dev/null)
 OPUS_LIBS ?= $(shell pkg-config --libs opusfile 2>/dev/null)
+OPUS_STATIC_LIBS ?= $(shell pkg-config --static --libs opusfile 2>/dev/null)
 
 CPPFLAGS += -Iinclude $(OPUS_CFLAGS)
 CFLAGS ?= -O2
@@ -23,7 +24,8 @@ COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp,$(TARGET)),)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
-LDLIBS += -lwinmm -lcomdlg32 $(OPUS_LIBS)
+LDLIBS += -lwinmm -lcomdlg32
+LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 else
 CPPFLAGS += -D_DEFAULT_SOURCE
 PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
