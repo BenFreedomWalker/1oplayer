@@ -115,7 +115,7 @@ static void draw_menu(void)
         int width=open_menu==1?112:open_menu==2?126:96;
         int rows=open_menu==1?3:open_menu==2?4:1;
         XSetForeground(display,gc,WhitePixel(display,DefaultScreen(display)));
-        XFillRectangle(display,main_window,gc,x,24,width,rows*24+4);
+        XFillRectangle(display,main_window,gc,x,24,width,rows*20+4);
         XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
         XDrawRectangle(display,main_window,gc,x,24,width,rows*24+4);
         if(open_menu==1) {
@@ -123,9 +123,9 @@ static void draw_menu(void)
             XDrawString(display,main_window,gc,x+6,61,"Open folder...",14);
             XDrawString(display,main_window,gc,x+6,81,"Quit",4);
         } else if(open_menu==2) {
-            XDrawString(display,main_window,gc,x+8,43,player_get_shuffle()?"[x] Shuffle":"[ ] Shuffle",11);
-            XDrawString(display,main_window,gc,x+8,67,"Repeat: Off",11);
-            XDrawString(display,main_window,gc,x+8,91,"Repeat: Folder",14);
+            XDrawString(display,main_window,gc,x+6,41,player_get_shuffle()?"[x] Shuffle":"[ ] Shuffle",11);
+            XDrawString(display,main_window,gc,x+6,61,"Repeat: Off",11);
+            XDrawString(display,main_window,gc,x+6,81,"Repeat: Folder",14);
             XDrawString(display,main_window,gc,x+6,101,"Repeat: One",11);
         } else XDrawString(display,main_window,gc,x+8,43,"About",5);
     }
