@@ -21,7 +21,7 @@ CFLAGS += -std=c99 -Wall -Wextra
 COMMON_SRC = src/player.c src/decoder_opus.c
 COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
-ifeq ($(filter windows windows-xp,$(TARGET)),windows windows-xp)
+ifneq ($(filter windows windows-xp,$(TARGET)),)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
 LDLIBS += -lwinmm -lcomdlg32 $(OPUS_LIBS)
 else
