@@ -23,6 +23,7 @@ static int dragging;
 static int drag_x;
 static int running = 1;
 static int marquee_offset;
+static XFontStruct *font_info;
 
 static int bar_value_from_x(int x, double duration)
 {
@@ -59,8 +60,9 @@ static void draw_interface(Display *display, Window window, GC gc)
     XDrawString(display, window, gc, 16, 54,
                 mode_text, (int)strlen(mode_text));
 
-    name_width = XTextWidth(XQueryFont(display, XGContextFromGC(gc)),
-                            name, (int)strlen(name));
+    name_width = font_info
+        ? XTextWidth(font_info, name, (int)strlen(name))
+        : (int)strlen(name) * 8;
     clip.x = (short)NAME_LEFT;
     clip.y = (short)(NAME_Y - 18);
     clip.width = (unsigned short)clip_width;
@@ -131,6 +133,7 @@ int main(int argc, char **argv)
                  StructureNotifyMask);
     XMapWindow(display, window);
     gc = XCreateGC(display, window, 0, NULL);
+    font_info = XQueryFont(display, XGContextFromGC(gc));
 
     if (path) {
         struct stat info;
@@ -199,6 +202,8 @@ int main(int argc, char **argv)
     }
 
     player_close();
+    if (font_info)
+        XFreeFontInfo(NULL, font_info, 1);
     XFreeGC(display, gc);
     XDestroyWindow(display, window);
     XCloseDisplay(display);
