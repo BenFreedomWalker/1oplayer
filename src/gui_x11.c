@@ -240,10 +240,14 @@ int main(int argc,char **argv)
             } else if(ev.type==ButtonPress) {
                 if(ev.xbutton.window==about_window) {
                     if(ev.xbutton.y>=124&&ev.xbutton.y<148) {
-                        if(ev.xbutton.x<154)launch_url("https://github.com/BenFreedomWalker/1oplayer/blob/main/LICENSE");
-                        else launch_url("https://github.com/BenFreedomWalker/1oplayer/issues");
-                    } else if(ev.xbutton.y>=88&&ev.xbutton.y<108)launch_url("https://github.com/BenFreedomWalker");
-                    else if(ev.xbutton.y>=108&&ev.xbutton.y<124)launch_url("https://github.com/BenFreedomWalker/1oplayer");
+                        if(ev.xbutton.x>=12&&ev.xbutton.x<154)
+                            launch_url("https://github.com/BenFreedomWalker/1oplayer/blob/main/LICENSE");
+                        else if(ev.xbutton.x>=162&&ev.xbutton.x<286)
+                            launch_url("https://github.com/BenFreedomWalker/1oplayer/issues");
+                    } else if(ev.xbutton.y>=88&&ev.xbutton.y<108&&ev.xbutton.x>=12&&ev.xbutton.x<250)
+                        launch_url("https://github.com/BenFreedomWalker");
+                    else if(ev.xbutton.y>=108&&ev.xbutton.y<124&&ev.xbutton.x>=12&&ev.xbutton.x<310)
+                        launch_url("https://github.com/BenFreedomWalker/1oplayer");
                 } else if(ev.xbutton.y<24) {
                     if(ev.xbutton.x<40)open_menu=1;
                     else if(ev.xbutton.x<102)open_menu=2;
