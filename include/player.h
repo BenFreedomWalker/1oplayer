@@ -11,12 +11,27 @@ typedef enum player_state {
     PLAYER_PAUSED
 } player_state;
 
+typedef enum player_repeat_mode {
+    PLAYER_REPEAT_OFF = 0,
+    PLAYER_REPEAT_ALL,
+    PLAYER_REPEAT_ONE
+} player_repeat_mode;
+
 int player_open(const char *filename);
+int player_open_folder(const char *directory);
 int player_play(void);
 int player_pause(void);
 int player_stop(void);
 int player_seek(double seconds);
 void player_close(void);
+
+void player_set_shuffle(int enabled);
+int player_get_shuffle(void);
+void player_set_repeat_mode(player_repeat_mode mode);
+player_repeat_mode player_get_repeat_mode(void);
+const char *player_get_track_name(void);
+int player_get_playlist_count(void);
+int player_get_playlist_index(void);
 
 player_state player_get_state(void);
 double player_get_position(void);
