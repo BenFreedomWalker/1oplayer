@@ -37,6 +37,9 @@ static size_t path_length;
 static Display *display;
 static Window main_window,about_window;
 static GC gc;
+static Pixmap back_buffer;
+static Drawable canvas;
+static unsigned long window_background,menu_background,popup_background;
 static XFontStruct *font_info;
 static XFontSet font_set;
 static unsigned long button_background;
@@ -102,56 +105,58 @@ static void draw_button(int id)
 {
     int x=button_x[id],y=BUTTON_Y;
     XSetForeground(display,gc,button_background);
-    XFillRectangle(display,main_window,gc,x,y,BUTTON_W,BUTTON_H);
+    XFillRectangle(display,canvas,gc,x,y,BUTTON_W,BUTTON_H);
     XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
-    XDrawRectangle(display,main_window,gc,x,y,BUTTON_W-1,BUTTON_H-1);
-    XDrawLine(display,main_window,gc,x+1,y+1,x+BUTTON_W-2,y+1);
-    XDrawLine(display,main_window,gc,x+1,y+1,x+1,y+BUTTON_H-2);
-    XDrawLine(display,main_window,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
-    XDrawLine(display,main_window,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
+    XDrawRectangle(display,canvas,gc,x,y,BUTTON_W-1,BUTTON_H-1);
+    XDrawLine(display,canvas,gc,x+1,y+1,x+BUTTON_W-2,y+1);
+    XDrawLine(display,canvas,gc,x+1,y+1,x+1,y+BUTTON_H-2);
+    XDrawLine(display,canvas,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
+    XDrawLine(display,canvas,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
     {
         const char *glyph=button_text[id];
         if(id==BTN_PLAY)glyph=player_get_state()==PLAYER_PLAYING?"⏸":"▶";
         if(font_set)
-            Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-6,y+16,
+            Xutf8DrawString(display,canvas,font_set,gc,x+BUTTON_W/2-6,y+16,
                             glyph,(int)strlen(glyph));
         else if(id==BTN_PLAY && player_get_state()==PLAYER_PLAYING)
-            XDrawString(display,main_window,gc,x+BUTTON_W/2-3,y+16,"||",2);
+            XDrawString(display,canvas,gc,x+BUTTON_W/2-3,y+16,"||",2);
         else
-            XDrawString(display,main_window,gc,x+BUTTON_W/2-4,y+17,
+            XDrawString(display,canvas,gc,x+BUTTON_W/2-4,y+17,
                         glyph,(int)strlen(glyph));
     }
 }
 
 static void draw_menu(void)
 {
-    XSetForeground(display,gc,WhitePixel(display,DefaultScreen(display)));
-    XFillRectangle(display,main_window,gc,0,0,WINDOW_WIDTH,25);
+    int x,width,rows;
+    XSetForeground(display,gc,menu_background);
+    XFillRectangle(display,canvas,gc,0,0,WINDOW_WIDTH,25);
     XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
-    XDrawString(display,main_window,gc,8,16,"File",4);
-    XDrawString(display,main_window,gc,48,16,"Options",7);
-    XDrawString(display,main_window,gc,112,16,"Help",4);
+    XDrawLine(display,canvas,gc,0,24,WINDOW_WIDTH,24);
+    XDrawString(display,canvas,gc,8,16,"File",4);
+    XDrawString(display,canvas,gc,48,16,"Options",7);
+    XDrawString(display,canvas,gc,112,16,"Help",4);
     if(open_menu) {
-        int x=open_menu==1?4:open_menu==2?44:108;
-        int width=open_menu==1?112:open_menu==2?126:96;
-        int rows=open_menu==1?3:open_menu==2?4:1;
-        XSetForeground(display,gc,WhitePixel(display,DefaultScreen(display)));
-        XFillRectangle(display,main_window,gc,x,24,width,rows*20+4);
+        x=open_menu==1?4:open_menu==2?44:108;
+        width=open_menu==1?112:open_menu==2?126:96;
+        rows=open_menu==1?3:open_menu==2?4:1;
+        XSetForeground(display,gc,popup_background);
+        XFillRectangle(display,canvas,gc,x,25,(unsigned int)width,(unsigned int)(rows*20+4));
         XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
-        XDrawRectangle(display,main_window,gc,x,24,width,rows*20+4);
+        XDrawRectangle(display,canvas,gc,x,25,(unsigned int)width,(unsigned int)(rows*20+4));
         if(open_menu==1) {
-            XDrawString(display,main_window,gc,x+6,41,"Open file...",12);
-            XDrawString(display,main_window,gc,x+6,61,"Open folder...",14);
-            XDrawString(display,main_window,gc,x+6,81,"Quit",4);
+            XDrawString(display,canvas,gc,x+8,42,"Open file...",12);
+            XDrawString(display,canvas,gc,x+8,62,"Open folder...",14);
+            XDrawLine(display,canvas,gc,x+1,68,x+width-1,68);
+            XDrawString(display,canvas,gc,x+8,82,"Quit",4);
         } else if(open_menu==2) {
-            XDrawString(display,main_window,gc,x+6,41,player_get_shuffle()?"[x] Shuffle":"[ ] Shuffle",11);
-            XDrawString(display,main_window,gc,x+6,61,"Repeat: Off",11);
-            XDrawString(display,main_window,gc,x+6,81,"Repeat: Folder",14);
-            XDrawString(display,main_window,gc,x+6,101,"Repeat: One",11);
-        } else XDrawString(display,main_window,gc,x+8,43,"About",5);
+            XDrawString(display,canvas,gc,x+8,42,player_get_shuffle()?"[x] Shuffle":"[ ] Shuffle",11);
+            XDrawString(display,canvas,gc,x+8,62,"Repeat: Off",11);
+            XDrawString(display,canvas,gc,x+8,82,"Repeat: Folder",14);
+            XDrawString(display,canvas,gc,x+8,102,"Repeat: One",11);
+        } else XDrawString(display,canvas,gc,x+8,44,"About",5);
     }
 }
-
 static void draw_interface(void)
 {
     char text[128];
@@ -159,19 +164,20 @@ static void draw_interface(void)
     double duration=player_get_duration(),position=player_get_position();
     int progress=0,fill,width,clip_width=NAME_RIGHT-NAME_LEFT,i;
     XRectangle clip;
-    XClearWindow(display,main_window);
+    XSetForeground(display,gc,window_background);
+    XFillRectangle(display,canvas,gc,0,0,WINDOW_WIDTH,WINDOW_HEIGHT);
     draw_menu();
     if(!name)name="No file loaded";
     width=font_info?XTextWidth(font_info,name,(int)strlen(name)):(int)strlen(name)*8;
     clip.x=NAME_LEFT;clip.y=NAME_Y-18;clip.width=(unsigned short)clip_width;clip.height=24;
     XSetClipRectangles(display,gc,0,0,&clip,1,Unsorted);
     if(width>clip_width) {
-        XDrawString(display,main_window,gc,NAME_LEFT-marquee_offset,NAME_Y,name,(int)strlen(name));
-        XDrawString(display,main_window,gc,NAME_LEFT-marquee_offset+width+48,NAME_Y,name,(int)strlen(name));
+        XDrawString(display,canvas,gc,NAME_LEFT-marquee_offset,NAME_Y,name,(int)strlen(name));
+        XDrawString(display,canvas,gc,NAME_LEFT-marquee_offset+width+48,NAME_Y,name,(int)strlen(name));
         marquee_offset=(marquee_offset+2)%(width+48);
     } else {
         marquee_offset=0;
-        XDrawString(display,main_window,gc,NAME_LEFT,NAME_Y,name,(int)strlen(name));
+        XDrawString(display,canvas,gc,NAME_LEFT,NAME_Y,name,(int)strlen(name));
     }
     XSetClipMask(display,gc,None);
     if(dragging&&duration>0.0)progress=bar_value_from_x(drag_x);
@@ -181,21 +187,24 @@ static void draw_interface(void)
         if(progress>1000)progress=1000;
     }
     fill=BAR_LEFT+(BAR_RIGHT-BAR_LEFT)*progress/1000;
-    XDrawRectangle(display,main_window,gc,BAR_LEFT,BAR_Y-5,BAR_RIGHT-BAR_LEFT,10);
-    if(fill>BAR_LEFT)XFillRectangle(display,main_window,gc,BAR_LEFT+1,BAR_Y-4,(unsigned int)(fill-BAR_LEFT),8);
+    XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
+    XDrawRectangle(display,canvas,gc,BAR_LEFT,BAR_Y-5,BAR_RIGHT-BAR_LEFT,10);
+    if(fill>BAR_LEFT) { XSetForeground(display,gc,menu_background); XFillRectangle(display,canvas,gc,BAR_LEFT+1,BAR_Y-4,(unsigned int)(fill-BAR_LEFT),8); }
     snprintf(text,sizeof(text),"%.1f / %.1f sec",dragging?duration*progress/1000.0:position,duration);
-    XDrawString(display,main_window,gc,BAR_LEFT,109,text,(int)strlen(text));
+    XDrawString(display,canvas,gc,BAR_LEFT,109,text,(int)strlen(text));
     for(i=0;i<BTN_COUNT;++i)draw_button(i);
     {
         char volume_label[16];
         int volume=player_get_volume();
         int fill=VOLUME_LEFT+(VOLUME_RIGHT-VOLUME_LEFT)*volume/100;
         snprintf(volume_label,sizeof(volume_label),"%d%%",volume);
-        XDrawString(display,main_window,gc,VOLUME_LEFT+38,125,volume_label,(int)strlen(volume_label));
-        if(font_set)Xutf8DrawString(display,main_window,font_set,gc,VOLUME_LEFT-22,VOLUME_Y+5,"◖))",(int)strlen("◖))"));
-        XDrawRectangle(display,main_window,gc,VOLUME_LEFT,VOLUME_Y-4,VOLUME_RIGHT-VOLUME_LEFT,8);
-        if(fill>VOLUME_LEFT)XFillRectangle(display,main_window,gc,VOLUME_LEFT+1,VOLUME_Y-3,(unsigned int)(fill-VOLUME_LEFT),6);
+        XDrawString(display,canvas,gc,VOLUME_LEFT+38,125,volume_label,(int)strlen(volume_label));
+        if(font_set)Xutf8DrawString(display,canvas,font_set,gc,VOLUME_LEFT-22,VOLUME_Y+5,"◖))",(int)strlen("◖))"));
+        XSetForeground(display,gc,BlackPixel(display,DefaultScreen(display)));
+        XDrawRectangle(display,canvas,gc,VOLUME_LEFT,VOLUME_Y-4,VOLUME_RIGHT-VOLUME_LEFT,8);
+        if(fill>VOLUME_LEFT) { XSetForeground(display,gc,menu_background); XFillRectangle(display,canvas,gc,VOLUME_LEFT+1,VOLUME_Y-3,(unsigned int)(fill-VOLUME_LEFT),6); }
     }
+    XCopyArea(display,back_buffer,main_window,gc,0,0,WINDOW_WIDTH,WINDOW_HEIGHT,0,0);
 }
 
 static void start_path_prompt(int type)
@@ -218,13 +227,30 @@ int main(int argc,char **argv)
     XSelectInput(display,main_window,ExposureMask|KeyPressMask|ButtonPressMask|
         ButtonReleaseMask|PointerMotionMask|StructureNotifyMask);
     XMapWindow(display,main_window);
+    {
+        XSizeHints hints;
+        hints.flags=PMinSize|PMaxSize;
+        hints.min_width=hints.max_width=WINDOW_WIDTH;
+        hints.min_height=hints.max_height=WINDOW_HEIGHT;
+        XSetWMNormalHints(display,main_window,&hints);
+    }
     gc=XCreateGC(display,main_window,0,NULL);
+    back_buffer=XCreatePixmap(display,main_window,WINDOW_WIDTH,WINDOW_HEIGHT,
+                              (unsigned int)DefaultDepth(display,screen));
+    canvas=back_buffer;
     font_info=XQueryFont(display,XGContextFromGC(gc));
     {
         XColor exact,color;
-        if(XAllocNamedColor(display,DefaultColormap(display,screen),"gray85",&color,&exact))
-            button_background=color.pixel;
-        else button_background=WhitePixel(display,screen);
+        Colormap cmap=DefaultColormap(display,screen);
+        window_background=WhitePixel(display,screen);
+        menu_background=WhitePixel(display,screen);
+        popup_background=WhitePixel(display,screen);
+        button_background=WhitePixel(display,screen);
+        if(XAllocNamedColor(display,cmap,"gray90",&color,&exact))window_background=color.pixel;
+        if(XAllocNamedColor(display,cmap,"gray80",&color,&exact))menu_background=color.pixel;
+        if(XAllocNamedColor(display,cmap,"gray95",&color,&exact))popup_background=color.pixel;
+        if(XAllocNamedColor(display,cmap,"gray85",&color,&exact))button_background=color.pixel;
+        XSetWindowBackground(display,main_window,window_background);
     }
     {
         char **missing=NULL;int missing_count=0;
@@ -353,6 +379,7 @@ int main(int argc,char **argv)
     if(about_open)XDestroyWindow(display,about_window);
     if(font_set)XFreeFontSet(display,font_set);
     if(font_info)XFreeFont(display,font_info);
+    if(back_buffer)XFreePixmap(display,back_buffer);
     XFreeGC(display,gc);XDestroyWindow(display,main_window);XCloseDisplay(display);
     return 0;
 }
