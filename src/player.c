@@ -39,7 +39,7 @@ static int shuffle_position;
 static int shuffle_enabled;
 static int random_seeded;
 static player_repeat_mode repeat_mode = PLAYER_REPEAT_OFF;
-static int volume_percent = 100;
+static volatile int volume_percent = 100;
 
 static char *duplicate_string(const char *value)
 {
