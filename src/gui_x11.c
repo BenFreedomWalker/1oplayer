@@ -109,15 +109,18 @@ static void draw_button(int id)
     XDrawLine(display,main_window,gc,x+1,y+1,x+1,y+BUTTON_H-2);
     XDrawLine(display,main_window,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
     XDrawLine(display,main_window,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
-    if(font_set) {
+    {
         const char *glyph=button_text[id];
         if(id==BTN_PLAY)glyph=player_get_state()==PLAYER_PLAYING?"⏸":"▶";
-        Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-6,y+16,
+        if(font_set)
+            Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-6,y+16,
+                            glyph,(int)strlen(glyph));
+        else if(id==BTN_PLAY && player_get_state()==PLAYER_PLAYING)
+            XDrawString(display,main_window,gc,x+BUTTON_W/2-3,y+16,"||",2);
+        else
+            XDrawString(display,main_window,gc,x+BUTTON_W/2-4,y+17,
                         glyph,(int)strlen(glyph));
     }
-    else
-        XDrawString(display,main_window,gc,x+BUTTON_W/2-4,y+17,
-                    button_text[id],(int)strlen(button_text[id]));
 }
 
 static void draw_menu(void)
