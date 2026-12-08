@@ -54,6 +54,8 @@ static void update_track_label(void)
 
 static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM lp)
 {
+    if(message==WM_ERASEBKGND)
+        return 1;
     if(message==WM_PAINT) {
         PAINTSTRUCT ps;
         RECT rc;
@@ -61,25 +63,27 @@ static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM l
         char text[MAX_PATH];
         SIZE extent;
         const char *name=player_get_track_name();
-        int width,x,gap=48;
+        int width,x,gap=36;
         if(!name)name="No file loaded";
         strncpy(text,name,sizeof(text)-1);
         text[sizeof(text)-1]='\0';
         GetClientRect(control,&rc);
         width=rc.right-rc.left;
+        FillRect(dc,&rc,(HBRUSH)(COLOR_BTNFACE+1));
         {
             HFONT font=(HFONT)SendMessage(control,WM_GETFONT,0,0);
             if(font)SelectObject(dc,font);
         }
         SetBkMode(dc,TRANSPARENT);
+        SetTextColor(dc,GetSysColor(COLOR_BTNTEXT));
         GetTextExtentPoint32A(dc,text,(int)strlen(text),&extent);
         if(extent.cx<=width) {
-            TextOutA(dc,0,1,text,(int)strlen(text));
+            ExtTextOutA(dc,0,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
         } else {
             int cycle=extent.cx+gap;
             x=width-(int)(marquee_offset%(unsigned int)cycle);
-            TextOutA(dc,x,1,text,(int)strlen(text));
-            TextOutA(dc,x+cycle,1,text,(int)strlen(text));
+            ExtTextOutA(dc,x,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
+            ExtTextOutA(dc,x+cycle,1,ETO_CLIPPED,&rc,text,(UINT)strlen(text),NULL);
         }
         EndPaint(control,&ps);
         return 0;
@@ -87,15 +91,83 @@ static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM l
     return CallWindowProc(status_proc,control,message,wp,lp);
 }
 
+static void draw_icon(HDC dc,const RECT *r,UINT id,BOOL active)
+{
+    int cx=(r->left+r->right)/2,cy=(r->top+r->bottom)/2;
+    int x=cx-6,y=cy-7;
+    POINT p[3];
+    HPEN pen=(HPEN)GetStockObject(BLACK_PEN);
+    HBRUSH brush=(HBRUSH)GetStockObject(BLACK_BRUSH);
+    HGDIOBJ old_pen=SelectObject(dc,pen);
+    HGDIOBJ old_brush=SelectObject(dc,brush);
+    if(id==ID_PLAY) {
+        if(active) {
+            Rectangle(dc,cx-6,cy-7,cx-2,cy+7);
+            Rectangle(dc,cx+2,cy-7,cx+6,cy+7);
+        } else {
+            p[0].x=cx-5;p[0].y=cy-8;
+            p[1].x=cx+7;p[1].y=cy;
+            p[2].x=cx-5;p[2].y=cy+8;
+            Polygon(dc,p,3);
+        }
+    } else if(id==ID_STOP) {
+        Rectangle(dc,cx-6,cy-6,cx+6,cy+6);
+    } else if(id==ID_PREVIOUS || id==ID_NEXT) {
+        if(id==ID_PREVIOUS) {
+            MoveToEx(dc,cx-6,cy-8,NULL);LineTo(dc,cx-6,cy+8);
+            p[0].x=cx+6;p[0].y=cy-7;p[1].x=cx-3;p[1].y=cy;p[2].x=cx+6;p[2].y=cy+7;
+        } else {
+            MoveToEx(dc,cx+6,cy-8,NULL);LineTo(dc,cx+6,cy+8);
+            p[0].x=cx-6;p[0].y=cy-7;p[1].x=cx+3;p[1].y=cy;p[2].x=cx-6;p[2].y=cy+7;
+        }
+        Polygon(dc,p,3);
+    } else if(id==ID_MUTE) {
+        POINT speaker[6];
+        speaker[0].x=cx-8;speaker[0].y=cy-3;
+        speaker[1].x=cx-4;speaker[1].y=cy-3;
+        speaker[2].x=cx+2;speaker[2].y=cy-8;
+        speaker[3].x=cx+2;speaker[3].y=cy+8;
+        speaker[4].x=cx-4;speaker[4].y=cy+3;
+        speaker[5].x=cx-8;speaker[5].y=cy+3;
+        Polygon(dc,speaker,6);
+        if(player_get_muted()) {
+            MoveToEx(dc,cx+4,cy-6,NULL);LineTo(dc,cx+11,cy+6);
+            MoveToEx(dc,cx+11,cy-6,NULL);LineTo(dc,cx+4,cy+6);
+        } else {
+            Arc(dc,cx-1,cy-7,cx+13,cy+7,cx+5,cy-5,cx+5,cy+5);
+            Arc(dc,cx+1,cy-10,cx+18,cy+10,cx+7,cy-8,cx+7,cy+8);
+        }
+    }
+    SelectObject(dc,old_brush);
+    SelectObject(dc,old_pen);
+    (void)x;(void)y;
+}
+
+static void draw_button_item(const DRAWITEMSTRUCT *item)
+{
+    RECT r=item->rcItem;
+    UINT state=DFCS_BUTTONPUSH;
+    if(item->itemState&ODS_SELECTED)state|=DFCS_PUSHED;
+    if(item->itemState&ODS_DISABLED)state|=DFCS_INACTIVE;
+    DrawFrameControl(item->hDC,&r,DFC_BUTTON,state);
+    InflateRect(&r,-2,-2);
+    draw_icon(item->hDC,&r,item->CtlID,
+              item->CtlID==ID_PLAY && player_get_state()==PLAYER_PLAYING);
+    if(item->itemState&ODS_FOCUS) {
+        InflateRect(&r,-2,-2);
+        DrawFocusRect(item->hDC,&r);
+    }
+}
+
 static void update_play_button(void)
 {
     if (play_button)
-        SetWindowTextW(play_button,player_get_state()==PLAYER_PLAYING?L"||":L">");
+        InvalidateRect(play_button,NULL,TRUE);
 }
 
 static void update_mute_button(void)
 {
-    if(mute_button)SetWindowTextW(mute_button,player_get_muted()?L"X))":L"S))");
+    if(mute_button)InvalidateRect(mute_button,NULL,TRUE);
 }
 
 static void update_progress(void)
