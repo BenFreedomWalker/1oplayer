@@ -17,6 +17,7 @@
 #define ID_REPEAT_ONE 1013
 #define ID_ABOUT 1014
 #define ID_EXIT 1015
+#define ID_VOLUME 1016
 #define ID_PREVIOUS 1005
 #define ID_PLAY 1006
 #define ID_PAUSE 1007
@@ -31,7 +32,7 @@
 #define TIMER_HOLD 2
 #define LABEL_CHARS 64
 
-static HWND status_text,seek_bar,previous_button,next_button,about_window;
+static HWND status_text,seek_bar,volume_bar,volume_text,previous_button,next_button,play_button,about_window;
 static HMENU options_menu;
 static int dragging_seek,held_direction,hold_ticks;
 static char last_track[MAX_PATH];
@@ -61,6 +62,12 @@ static void update_track_label(void)
     }
     display[LABEL_CHARS]='\0';
     SetWindowTextA(status_text,display);
+}
+
+static void update_play_button(void)
+{
+    if (play_button)
+        SetWindowTextW(play_button,player_get_state()==PLAYER_PLAYING?L"\x23F8":L"\x25B6");
 }
 
 static void update_progress(void)
@@ -187,7 +194,7 @@ static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPAR
 static HWND make_transport_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x)
 {
     return CreateWindowW(L"BUTTON",glyph,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-        x,98,30,24,parent,(HMENU)(INT_PTR)id,instance,NULL);
+        x,98,26,22,parent,(HMENU)(INT_PTR)id,instance,NULL);
 }
 
 static HMENU create_menu(void)
@@ -217,29 +224,39 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         SetMenu(window,create_menu());
         options_menu=GetSubMenu(GetMenu(window),1);
         status_text=CreateWindowA("STATIC","No file loaded",WS_CHILD|WS_VISIBLE|SS_LEFT,
-            10,8,340,18,window,NULL,instance,NULL);
+            10,8,270,18,window,NULL,instance,NULL);
         seek_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
-            10,34,340,24,window,(HMENU)ID_SEEK,instance,NULL);
+            10,32,270,22,window,(HMENU)ID_SEEK,instance,NULL);
         SendMessage(seek_bar,TBM_SETRANGE,TRUE,MAKELONG(0,1000));
         previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",10);
-        make_transport_button(window,instance,ID_PLAY,L"\x25B6",44);
-        make_transport_button(window,instance,ID_PAUSE,L"\x2016",78);
-        make_transport_button(window,instance,ID_STOP,L"\x25A0",112);
-        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",146);
+        play_button=make_transport_button(window,instance,ID_PLAY,L"\x25B6",39);
+        make_transport_button(window,instance,ID_STOP,L"\x25A0",68);
+        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",97);
+        CreateWindowW(L"STATIC",L"\x266B",WS_CHILD|WS_VISIBLE|SS_CENTER,130,98,16,22,window,NULL,instance,NULL);
+        volume_text=CreateWindowA("STATIC","100%",WS_CHILD|WS_VISIBLE|SS_CENTER,151,76,90,16,window,NULL,instance,NULL);
+        volume_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
+            150,94,112,28,window,(HMENU)ID_VOLUME,instance,NULL);
+        SendMessage(volume_bar,TBM_SETRANGE,TRUE,MAKELONG(0,100));
+        SendMessage(volume_bar,TBM_SETPOS,TRUE,player_get_volume());
         previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         SetTimer(window,TIMER_REFRESH,200,NULL);
         update_modes(window);
+        update_play_button();
         return 0;
     }
     case WM_TIMER:
-        if(wp==TIMER_REFRESH) { update_progress();update_track_label(); }
+        if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button(); }
         else if(wp==TIMER_HOLD&&held_direction) {
             ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
         }
         return 0;
     case WM_HSCROLL:
-        if((HWND)lp==seek_bar) {
+        if((HWND)lp==volume_bar) {
+            int volume=(int)SendMessage(volume_bar,TBM_GETPOS,0,0);
+            player_set_volume(volume);
+            { char label[16]; wsprintfA(label,"%d%%",volume); SetWindowTextA(volume_text,label); }
+        } else if((HWND)lp==seek_bar) {
             if(LOWORD(wp)==TB_THUMBTRACK)dragging_seek=1;
             else if(LOWORD(wp)==TB_ENDTRACK) {
                 double d=player_get_duration();
@@ -260,9 +277,10 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         case ID_EXIT: DestroyWindow(window);break;
         case ID_PREVIOUS: if(hold_ticks==0)player_previous();break;
         case ID_NEXT: if(hold_ticks==0)player_next();break;
-        case ID_PLAY: player_play();break;
-        case ID_PAUSE: player_pause();break;
-        case ID_STOP: player_stop();update_progress();break;
+        case ID_PLAY:
+            if(player_get_state()==PLAYER_PLAYING)player_pause();else player_play();
+            update_play_button();break;
+        case ID_STOP: player_stop();update_progress();update_play_button();break;
         }
         return 0;
     case WM_DESTROY:
@@ -286,7 +304,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassA(&wc))return 1;
     window=CreateWindowA("1oplayerWindow","1oplayer",WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT,CW_USEDEFAULT,380,190,NULL,NULL,instance,NULL);
+        CW_USEDEFAULT,CW_USEDEFAULT,300,165,NULL,NULL,instance,NULL);
     if(!window)return 1;
     ShowWindow(window,show);
     while(GetMessage(&msg,NULL,0,0)>0) { TranslateMessage(&msg);DispatchMessage(&msg); }
