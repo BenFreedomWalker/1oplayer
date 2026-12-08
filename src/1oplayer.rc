@@ -1,0 +1,2 @@
+#define IDI_APP 1
+IDI_APP ICON "assets/1oplayer.ico"

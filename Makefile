@@ -1,4 +1,5 @@
 CC ?= cc
+WINDRES ?= windres
 BUILD ?= build
 
 ifeq ($(origin TARGET),undefined)
@@ -24,6 +25,7 @@ COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp,$(TARGET)),)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
+RESOURCE_OBJ = $(BUILD)/1oplayer-res.o
 LDLIBS += -lwinmm -lcomdlg32 -lcomctl32 -lshell32 -lole32
 LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 else
@@ -34,6 +36,7 @@ endif
 
 ifeq ($(TARGET),windows-xp)
 CC = i686-w64-mingw32-gcc
+WINDRES = i686-w64-mingw32-windres
 CPPFLAGS += -D_WIN32_WINNT=0x0501 -DWINVER=0x0501
 CFLAGS += -m32
 LDFLAGS += -mwindows -Wl,--major-subsystem-version,5 -Wl,--minor-subsystem-version,1
@@ -42,7 +45,7 @@ LDFLAGS += -mwindows
 endif
 
 PLATFORM_OBJ = $(PLATFORM_SRC:src/%.c=$(BUILD)/%.o)
-OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ)
+OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ) $(RESOURCE_OBJ)
 
 .PHONY: all clean windows windows-xp linux
 
@@ -63,6 +66,10 @@ $(BUILD)/1oplayer: $(OBJECTS)
 $(BUILD)/%.o: src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/1oplayer-res.o: src/1oplayer.rc assets/1oplayer.ico
+	@mkdir -p $(dir $@)
+	$(WINDRES) -I. $< -O coff -o $@
 
 clean:
 	rm -rf build
