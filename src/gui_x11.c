@@ -11,8 +11,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define WINDOW_WIDTH 380
-#define WINDOW_HEIGHT 190
+#define WINDOW_WIDTH 300
+#define WINDOW_HEIGHT 165
 #define BAR_LEFT 12
 #define BAR_RIGHT (WINDOW_WIDTH-12)
 #define BAR_Y 88
@@ -20,13 +20,16 @@
 #define NAME_RIGHT (WINDOW_WIDTH-12)
 #define NAME_Y 48
 #define BUTTON_Y 130
-#define BUTTON_W 30
-#define BUTTON_H 24
+#define BUTTON_W 26
+#define BUTTON_H 22
+#define VOLUME_LEFT 164
+#define VOLUME_RIGHT 286
+#define VOLUME_Y 142
 
-enum { BTN_PREVIOUS, BTN_PLAY, BTN_PAUSE, BTN_STOP, BTN_NEXT, BTN_COUNT };
-static int button_x[BTN_COUNT]={10,46,82,118,154};
-static const char *button_text[BTN_COUNT]={"◀|","▶","Ⅱ","■","|▶"};
-static int dragging,drag_x,running=1,marquee_offset;
+enum { BTN_PREVIOUS, BTN_PLAY, BTN_STOP, BTN_NEXT, BTN_COUNT };
+static int button_x[BTN_COUNT]={10,42,74,106};
+static const char *button_text[BTN_COUNT]={"◀|","▶","■","|▶"};
+static int dragging,drag_x,dragging_volume,running=1,marquee_offset;
 static int held_direction,hold_ticks,hold_elapsed;
 static int open_menu,prompt_type,about_open;
 static char path_input[1024];
@@ -106,9 +109,12 @@ static void draw_button(int id)
     XDrawLine(display,main_window,gc,x+1,y+1,x+1,y+BUTTON_H-2);
     XDrawLine(display,main_window,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
     XDrawLine(display,main_window,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
-    if(font_set)
-        Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-6,y+17,
-                        button_text[id],(int)strlen(button_text[id]));
+    if(font_set) {
+        const char *glyph=button_text[id];
+        if(id==BTN_PLAY)glyph=player_get_state()==PLAYER_PLAYING?"⏸":"▶";
+        Xutf8DrawString(display,main_window,font_set,gc,x+BUTTON_W/2-6,y+16,
+                        glyph,(int)strlen(glyph));
+    }
     else
         XDrawString(display,main_window,gc,x+BUTTON_W/2-4,y+17,
                     button_text[id],(int)strlen(button_text[id]));
@@ -177,6 +183,16 @@ static void draw_interface(void)
     snprintf(text,sizeof(text),"%.1f / %.1f sec",dragging?duration*progress/1000.0:position,duration);
     XDrawString(display,main_window,gc,BAR_LEFT,109,text,(int)strlen(text));
     for(i=0;i<BTN_COUNT;++i)draw_button(i);
+    {
+        char volume_label[16];
+        int volume=player_get_volume();
+        int fill=VOLUME_LEFT+(VOLUME_RIGHT-VOLUME_LEFT)*volume/100;
+        snprintf(volume_label,sizeof(volume_label),"%d%%",volume);
+        XDrawString(display,main_window,gc,VOLUME_LEFT+38,125,volume_label,(int)strlen(volume_label));
+        if(font_set)Xutf8DrawString(display,main_window,font_set,gc,VOLUME_LEFT-22,VOLUME_Y+5,"◖))",(int)strlen("◖))"));
+        XDrawRectangle(display,main_window,gc,VOLUME_LEFT,VOLUME_Y-4,VOLUME_RIGHT-VOLUME_LEFT,8);
+        if(fill>VOLUME_LEFT)XFillRectangle(display,main_window,gc,VOLUME_LEFT+1,VOLUME_Y-3,(unsigned int)(fill-VOLUME_LEFT),6);
+    }
 }
 
 static void start_path_prompt(int type)
@@ -267,20 +283,29 @@ int main(int argc,char **argv)
                     open_menu=0;
                 } else if(ev.xbutton.y>=BAR_Y-12&&ev.xbutton.y<=BAR_Y+12) {
                     dragging=1;drag_x=ev.xbutton.x;
+                } else if(ev.xbutton.y>=BUTTON_Y-3&&ev.xbutton.y<=BUTTON_Y+BUTTON_H+4&&
+                          ev.xbutton.x>=VOLUME_LEFT-24) {
+                    dragging_volume=1;
+                    { int x=ev.xbutton.x;int v=(x-VOLUME_LEFT)*100/(VOLUME_RIGHT-VOLUME_LEFT);
+                      if(v<0)v=0;if(v>100)v=100;player_set_volume(v); }
                 } else {
                     int b=button_at(ev.xbutton.x,ev.xbutton.y);
                     if(b==BTN_PREVIOUS||b==BTN_NEXT) {
                         held_direction=b==BTN_NEXT?1:-1;hold_ticks=hold_elapsed=0;
-                    } else if(b==BTN_PLAY)player_play();
-                    else if(b==BTN_PAUSE)player_pause();
-                    else if(b==BTN_STOP)player_stop();
+                    } else if(b==BTN_PLAY) {
+                        if(player_get_state()==PLAYER_PLAYING)player_pause();else player_play();
+                    } else if(b==BTN_STOP)player_stop();
                 }
             } else if(ev.type==MotionNotify&&dragging)drag_x=ev.xmotion.x;
-            else if(ev.type==ButtonRelease) {
+            else if(ev.type==MotionNotify&&dragging_volume) {
+                int v=(ev.xmotion.x-VOLUME_LEFT)*100/(VOLUME_RIGHT-VOLUME_LEFT);
+                if(v<0)v=0;if(v>100)v=100;player_set_volume(v);
+            } else if(ev.type==ButtonRelease) {
                 if(dragging) {
                     double duration=player_get_duration();int v=bar_value_from_x(ev.xbutton.x);
                     dragging=0;if(duration>0.0)player_seek(duration*v/1000.0);
-                } else if(held_direction) {
+                } else if(dragging_volume)dragging_volume=0;
+                else if(held_direction) {
                     if(hold_ticks==0) {
                         if(held_direction>0)player_next();else player_previous();
                     }
