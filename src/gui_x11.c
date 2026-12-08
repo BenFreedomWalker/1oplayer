@@ -15,6 +15,7 @@
 #define BAR_Y 112
 
 static int dragging;
+static int drag_x;
 static int running = 1;
 
 static int bar_value_from_x(int x, double duration)
@@ -39,13 +40,15 @@ static void draw_interface(Display *display, Window window, GC gc,
     XClearWindow(display, window);
     XDrawString(display, window, gc, 16, 28,
                 "1oplayer - Ogg Opus", 20);
-    XDrawString(display, display ? window : window, gc, 16, 54,
+    XDrawString(display, window, gc, 16, 54,
                 "Space: play/pause   S: stop   Q: quit", 39);
     XDrawString(display, window, gc, 16, 78,
                 filename ? filename : "Open files from the command line",
                 (int)strlen(filename ? filename : "Open files from the command line"));
 
-    if (!dragging && duration > 0.0) {
+    if (dragging && duration > 0.0) {
+        progress = bar_value_from_x(drag_x, duration);
+    } else if (duration > 0.0) {
         progress = (int)(position * 1000.0 / duration);
         if (progress < 0) progress = 0;
         if (progress > 1000) progress = 1000;
@@ -59,7 +62,7 @@ static void draw_interface(Display *display, Window window, GC gc,
 
     if (duration > 0.0)
         snprintf(position_text, sizeof(position_text), "%.1f / %.1f sec",
-                 dragging ? duration * bar_value_from_x(fill, duration) / 1000.0 : position,
+                 dragging ? duration * progress / 1000.0 : position,
                  duration);
     else
         strcpy(position_text, "0.0 / 0.0 sec");
@@ -118,8 +121,10 @@ int main(int argc, char **argv)
                            event.xbutton.y >= BAR_Y - 12 &&
                            event.xbutton.y <= BAR_Y + 12) {
                     dragging = 1;
+                    drag_x = event.xbutton.x;
                     draw_interface(display, window, gc, filename);
                 } else if (event.type == MotionNotify && dragging) {
+                    drag_x = event.xmotion.x;
                     draw_interface(display, window, gc, filename);
                 } else if (event.type == ButtonRelease && dragging) {
                     double duration = player_get_duration();
