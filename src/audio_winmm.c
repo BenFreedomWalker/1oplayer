@@ -29,7 +29,6 @@ int audio_init(void)
 
     memset(&header, 0, sizeof(header));
     header.lpData = (LPSTR)buffer;
-    header.dwBufferLength = sizeof(buffer);
     return 0;
 }
 
@@ -41,10 +40,14 @@ int audio_write(const int16_t *samples, size_t frames)
     while (header.dwFlags & WHDR_INQUEUE)
         Sleep(5);
 
-    if (header.dwFlags & WHDR_PREPARED)
-        waveOutUnprepareHeader(output, &header, sizeof(header));
+    if (header.dwFlags & WHDR_PREPARED) {
+        if (waveOutUnprepareHeader(output, &header, sizeof(header)) != MMSYSERR_NOERROR)
+            return -1;
+    }
 
+    memset(&header, 0, sizeof(header));
     memcpy(buffer, samples, frames * PLAYER_CHANNELS * sizeof(int16_t));
+    header.lpData = (LPSTR)buffer;
     header.dwBufferLength = (DWORD)(frames * PLAYER_CHANNELS * sizeof(int16_t));
 
     if (waveOutPrepareHeader(output, &header, sizeof(header)) != MMSYSERR_NOERROR)
@@ -54,8 +57,10 @@ int audio_write(const int16_t *samples, size_t frames)
 
 void audio_drain(void)
 {
-    if (output)
-        waveOutWaitEnd(output);
+    if (!output)
+        return;
+    while (header.dwFlags & WHDR_INQUEUE)
+        Sleep(5);
 }
 
 void audio_shutdown(void)
