@@ -33,6 +33,12 @@ RESOURCE_OBJ = $(BUILD)/1oplayer-res.o
 LDLIBS += -lwinmm -lcomdlg32 -lcomctl32 -lshell32 -lole32
 LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 LINK = $(CC)
+else ifeq ($(TARGET),linux-x11)
+CPPFLAGS += -D_DEFAULT_SOURCE
+PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
+PLATFORM_CPP_SRC =
+LDLIBS += -lasound -lX11 -lpthread $(OPUS_LIBS)
+LINK = $(CC)
 else
 CPPFLAGS += -D_DEFAULT_SOURCE
 PLATFORM_SRC = src/audio_alsa.c
@@ -57,7 +63,7 @@ PLATFORM_OBJ = $(PLATFORM_SRC:src/%.c=$(BUILD)/%.o)
 PLATFORM_CPP_OBJ = $(PLATFORM_CPP_SRC:src/%.cpp=$(BUILD)/%.o)
 OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ) $(PLATFORM_CPP_OBJ) $(RESOURCE_OBJ)
 
-.PHONY: all clean windows windows-xp linux
+.PHONY: all clean windows windows-xp linux linux-x11
 
 all: $(BUILD)/1oplayer
 
@@ -69,6 +75,9 @@ windows-xp:
 
 linux:
 	$(MAKE) TARGET=linux BUILD=build/linux all
+
+linux-x11:
+	$(MAKE) TARGET=linux-x11 BUILD=build/linux-x11 all
 
 $(BUILD)/1oplayer: $(OBJECTS)
 	$(LINK) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
