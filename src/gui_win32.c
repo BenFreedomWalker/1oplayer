@@ -5,29 +5,37 @@
 #include <commctrl.h>
 #include <shlobj.h>
 #include <objbase.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <string.h>
 
 #define ID_OPEN 1001
 #define ID_FOLDER 1002
 #define ID_SHUFFLE 1003
-#define ID_REPEAT 1004
+#define ID_REPEAT_OFF 1011
+#define ID_REPEAT_ALL 1012
+#define ID_REPEAT_ONE 1013
+#define ID_ABOUT 1014
+#define ID_EXIT 1015
 #define ID_PREVIOUS 1005
 #define ID_PLAY 1006
 #define ID_PAUSE 1007
 #define ID_STOP 1008
 #define ID_NEXT 1009
 #define ID_SEEK 1010
+#define ID_LINK_PROFILE 1020
+#define ID_LINK_REPO 1021
+#define ID_LINK_ISSUES 1022
 #define TIMER_REFRESH 1
 #define TIMER_HOLD 2
-#define LABEL_CHARS 48
+#define LABEL_CHARS 64
 
-static HWND status_text, seek_bar, shuffle_button, repeat_button;
-static HWND previous_button, next_button;
-static int dragging_seek, held_direction, hold_ticks;
+static HWND status_text,seek_bar,previous_button,next_button,about_window;
+static HMENU options_menu;
+static int dragging_seek,held_direction,hold_ticks;
 static char last_track[MAX_PATH];
-static unsigned int marquee_tick, marquee_offset;
-static WNDPROC previous_proc, next_proc;
+static unsigned int marquee_tick,marquee_offset;
+static WNDPROC previous_proc,next_proc;
 
 static void update_track_label(void)
 {
@@ -58,7 +66,7 @@ static void update_progress(void)
 {
     double duration=player_get_duration();
     int value=0;
-    if(!dragging_seek && duration>0.0) {
+    if(!dragging_seek&&duration>0.0) {
         value=(int)(player_get_position()*1000.0/duration);
         if(value<0)value=0;
         if(value>1000)value=1000;
@@ -66,15 +74,14 @@ static void update_progress(void)
     }
 }
 
-static void update_modes(void)
+static void update_modes(HWND window)
 {
-    if(player_get_shuffle()) SetWindowTextW(shuffle_button,L"\x21C4\x25CF");
-    else SetWindowTextW(shuffle_button,L"\x21C4");
-    switch(player_get_repeat_mode()) {
-    case PLAYER_REPEAT_ALL: SetWindowTextW(repeat_button,L"\x27F3"); break;
-    case PLAYER_REPEAT_ONE: SetWindowTextW(repeat_button,L"\x21BB\x2081"); break;
-    default: SetWindowTextW(repeat_button,L"\x21BB"); break;
-    }
+    CheckMenuItem(options_menu,ID_SHUFFLE,MF_BYCOMMAND|
+        (player_get_shuffle()?MF_CHECKED:MF_UNCHECKED));
+    CheckMenuRadioItem(options_menu,ID_REPEAT_OFF,ID_REPEAT_ONE,
+        player_get_repeat_mode()==PLAYER_REPEAT_ALL?ID_REPEAT_ALL:
+        player_get_repeat_mode()==PLAYER_REPEAT_ONE?ID_REPEAT_ONE:ID_REPEAT_OFF,MF_BYCOMMAND);
+    DrawMenuBar(window);
 }
 
 static void open_file(HWND window)
@@ -82,9 +89,9 @@ static void open_file(HWND window)
     OPENFILENAMEA ofn;
     char filename[MAX_PATH]="";
     ZeroMemory(&ofn,sizeof(ofn));
-    ofn.lStructSize=sizeof(ofn); ofn.hwndOwner=window;
+    ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=window;
     ofn.lpstrFilter="Ogg Opus files (*.opus)\0*.opus\0All files (*.*)\0*.*\0";
-    ofn.lpstrFile=filename; ofn.nMaxFile=MAX_PATH;
+    ofn.lpstrFile=filename;ofn.nMaxFile=MAX_PATH;
     ofn.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST;
     if(GetOpenFileNameA(&ofn)) {
         if(player_open(filename)==0)update_track_label();
@@ -106,11 +113,54 @@ static void open_folder(HWND window)
     if(!item)return;
     if(SHGetPathFromIDListA(item,directory)) {
         if(player_open_folder(directory)==0) {
-            update_track_label(); player_play();
+            update_track_label();player_play();
         } else SetWindowTextA(status_text,"No playable Opus files in folder");
         update_progress();
     }
     CoTaskMemFree(item);
+}
+
+static LRESULT CALLBACK about_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
+{
+    if(message==WM_CREATE) {
+        HINSTANCE instance=((LPCREATESTRUCT)lp)->hInstance;
+        CreateWindowW(L"STATIC",L"1oplayer",WS_CHILD|WS_VISIBLE,18,14,300,26,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"Copyright (C) BenFreedomWalker",WS_CHILD|WS_VISIBLE,18,46,330,22,window,NULL,instance,NULL);
+        CreateWindowW(L"STATIC",L"Licensed under the GNU General Public License, version 3.",WS_CHILD|WS_VISIBLE,18,72,390,22,window,NULL,instance,NULL);
+        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker"">GitHub: BenFreedomWalker</a>",
+            WS_CHILD|WS_VISIBLE,18,108,360,24,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
+        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker/1oplayer"">1oplayer repository</a>",
+            WS_CHILD|WS_VISIBLE,18,136,360,24,window,(HMENU)ID_LINK_REPO,instance,NULL);
+        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker/1oplayer/issues"">Report an issue</a>",
+            WS_CHILD|WS_VISIBLE,18,164,360,24,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
+        return 0;
+    }
+    if(message==WM_NOTIFY) {
+        NMHDR *header=(NMHDR *)lp;
+        if(header->code==NM_CLICK||header->code==NM_RETURN) {
+            NMLINK *link=(NMLINK *)lp;
+            ShellExecuteW(window,L"open",link->item.szUrl,NULL,NULL,SW_SHOWNORMAL);
+            return 0;
+        }
+    }
+    if(message==WM_CLOSE) { DestroyWindow(window);return 0; }
+    if(message==WM_DESTROY) { about_window=NULL;return 0; }
+    return DefWindowProc(window,message,wp,lp);
+}
+
+static void show_about(HWND owner)
+{
+    WNDCLASSW wc;
+    HINSTANCE instance=(HINSTANCE)GetWindowLongPtr(owner,GWLP_HINSTANCE);
+    if(about_window) { SetForegroundWindow(about_window);return; }
+    ZeroMemory(&wc,sizeof(wc));
+    wc.lpfnWndProc=about_proc;wc.hInstance=instance;wc.lpszClassName=L"1oplayerAbout";
+    wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
+    RegisterClassW(&wc);
+    about_window=CreateWindowExW(WS_EX_DLGMODALFRAME,L"1oplayerAbout",L"About 1oplayer",
+        WS_CAPTION|WS_SYSMENU|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,440,245,
+        owner,NULL,instance,NULL);
+    if(about_window) { ShowWindow(about_window,SW_SHOW);UpdateWindow(about_window); }
 }
 
 static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPARAM lp)
@@ -134,10 +184,29 @@ static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPAR
     return CallWindowProc(oldproc,button,message,wp,lp);
 }
 
-static HWND make_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x,int width)
+static HWND make_transport_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x)
 {
     return CreateWindowW(L"BUTTON",glyph,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-        x,151,width,34,parent,(HMENU)(INT_PTR)id,instance,NULL);
+        x,151,48,34,parent,(HMENU)(INT_PTR)id,instance,NULL);
+}
+
+static HMENU create_menu(void)
+{
+    HMENU bar=CreateMenu(),file=CreatePopupMenu(),options=CreatePopupMenu(),help=CreatePopupMenu();
+    AppendMenuW(file,MF_STRING,ID_OPEN,L"&Open...");
+    AppendMenuW(file,MF_STRING,ID_FOLDER,L"Open &Folder...");
+    AppendMenuW(file,MF_SEPARATOR,0,NULL);
+    AppendMenuW(file,MF_STRING,ID_EXIT,L"E&xit");
+    AppendMenuW(options,MF_STRING|MF_UNCHECKED,ID_SHUFFLE,L"&Shuffle");
+    AppendMenuW(options,MF_SEPARATOR,0,NULL);
+    AppendMenuW(options,MF_STRING|MF_CHECKED,ID_REPEAT_OFF,L"Repeat &Off");
+    AppendMenuW(options,MF_STRING,ID_REPEAT_ALL,L"Repeat &Folder");
+    AppendMenuW(options,MF_STRING,ID_REPEAT_ONE,L"Repeat &One");
+    AppendMenuW(help,MF_STRING,ID_ABOUT,L"&About");
+    AppendMenuW(bar,MF_POPUP,(UINT_PTR)file,L"&File");
+    AppendMenuW(bar,MF_POPUP,(UINT_PTR)options,L"&Options");
+    AppendMenuW(bar,MF_POPUP,(UINT_PTR)help,L"&Help");
+    return bar;
 }
 
 static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
@@ -145,31 +214,28 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
     switch(message) {
     case WM_CREATE: {
         HINSTANCE instance=((LPCREATESTRUCT)lp)->hInstance;
-        make_button(window,instance,ID_OPEN,L"\x25A3",8,44);
-        make_button(window,instance,ID_FOLDER,L"\x25A4",56,44);
-        shuffle_button=make_button(window,instance,ID_SHUFFLE,L"\x21C4",104,44);
-        repeat_button=make_button(window,instance,ID_REPEAT,L"\x21BB",152,44);
-        previous_button=make_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",200,44);
-        make_button(window,instance,ID_PLAY,L"\x25B6",248,44);
-        make_button(window,instance,ID_PAUSE,L"\x2016",296,44);
-        make_button(window,instance,ID_STOP,L"\x25A0",344,44);
-        next_button=make_button(window,instance,ID_NEXT,L"\x2502\x25B6",392,44);
-        previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
-        next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
-        status_text=CreateWindowA("STATIC","No file loaded",WS_CHILD|WS_VISIBLE|SS_CENTER,
-            12,20,456,26,window,NULL,instance,NULL);
+        SetMenu(window,create_menu());
+        options_menu=GetSubMenu(GetMenu(window),1);
+        status_text=CreateWindowA("STATIC","No file loaded",WS_CHILD|WS_VISIBLE|SS_LEFT,
+            12,24,456,26,window,NULL,instance,NULL);
         seek_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
             12,79,456,34,window,(HMENU)ID_SEEK,instance,NULL);
         SendMessage(seek_bar,TBM_SETRANGE,TRUE,MAKELONG(0,1000));
+        previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",132);
+        make_transport_button(window,instance,ID_PLAY,L"\x25B6",184);
+        make_transport_button(window,instance,ID_PAUSE,L"\x2016",236);
+        make_transport_button(window,instance,ID_STOP,L"\x25A0",288);
+        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",340);
+        previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
+        next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         SetTimer(window,TIMER_REFRESH,200,NULL);
+        update_modes(window);
         return 0;
     }
     case WM_TIMER:
-        if(wp==TIMER_REFRESH) { update_progress(); update_track_label(); }
-        else if(wp==TIMER_HOLD && held_direction) {
-            ++hold_ticks;
-            player_seek_relative((double)held_direction*1.5);
-            update_progress();
+        if(wp==TIMER_REFRESH) { update_progress();update_track_label(); }
+        else if(wp==TIMER_HOLD&&held_direction) {
+            ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
         }
         return 0;
     case WM_HSCROLL:
@@ -178,30 +244,30 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
             else if(LOWORD(wp)==TB_ENDTRACK) {
                 double d=player_get_duration();
                 int v=(int)SendMessage(seek_bar,TBM_GETPOS,0,0);
-                dragging_seek=0;
-                if(d>0.0)player_seek(d*v/1000.0);
-                update_progress();
+                dragging_seek=0;if(d>0.0)player_seek(d*v/1000.0);update_progress();
             }
         }
         return 0;
     case WM_COMMAND:
-        if(HIWORD(wp)==BN_CLICKED) {
-            switch(LOWORD(wp)) {
-            case ID_OPEN: open_file(window); break;
-            case ID_FOLDER: open_folder(window); break;
-            case ID_SHUFFLE: player_set_shuffle(!player_get_shuffle()); update_modes(); break;
-            case ID_REPEAT: player_set_repeat_mode((player_repeat_mode)((player_get_repeat_mode()+1)%3)); update_modes(); break;
-            case ID_PREVIOUS: if(hold_ticks==0)player_previous(); break;
-            case ID_NEXT: if(hold_ticks==0)player_next(); break;
-            case ID_PLAY: player_play(); break;
-            case ID_PAUSE: player_pause(); break;
-            case ID_STOP: player_stop(); update_progress(); break;
-            }
+        switch(LOWORD(wp)) {
+        case ID_OPEN: open_file(window);break;
+        case ID_FOLDER: open_folder(window);break;
+        case ID_SHUFFLE: player_set_shuffle(!player_get_shuffle());update_modes(window);break;
+        case ID_REPEAT_OFF: player_set_repeat_mode(PLAYER_REPEAT_OFF);update_modes(window);break;
+        case ID_REPEAT_ALL: player_set_repeat_mode(PLAYER_REPEAT_ALL);update_modes(window);break;
+        case ID_REPEAT_ONE: player_set_repeat_mode(PLAYER_REPEAT_ONE);update_modes(window);break;
+        case ID_ABOUT: show_about(window);break;
+        case ID_EXIT: DestroyWindow(window);break;
+        case ID_PREVIOUS: if(hold_ticks==0)player_previous();break;
+        case ID_NEXT: if(hold_ticks==0)player_next();break;
+        case ID_PLAY: player_play();break;
+        case ID_PAUSE: player_pause();break;
+        case ID_STOP: player_stop();update_progress();break;
         }
         return 0;
     case WM_DESTROY:
-        KillTimer(window,TIMER_REFRESH); KillTimer(window,TIMER_HOLD);
-        player_close(); PostQuitMessage(0); return 0;
+        KillTimer(window,TIMER_REFRESH);KillTimer(window,TIMER_HOLD);
+        player_close();PostQuitMessage(0);return 0;
     }
     return DefWindowProc(window,message,wp,lp);
 }
@@ -212,17 +278,17 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     HWND window;
     MSG msg;
     INITCOMMONCONTROLSEX controls;
-    (void)previous; (void)command_line;
-    controls.dwSize=sizeof(controls); controls.dwICC=ICC_BAR_CLASSES;
+    (void)previous;(void)command_line;
+    controls.dwSize=sizeof(controls);controls.dwICC=ICC_BAR_CLASSES|ICC_LINK_CLASS;
     InitCommonControlsEx(&controls);
     ZeroMemory(&wc,sizeof(wc));
-    wc.lpfnWndProc=window_proc; wc.hInstance=instance; wc.lpszClassName="1oplayerWindow";
-    wc.hCursor=LoadCursor(NULL,IDC_ARROW); wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
+    wc.lpfnWndProc=window_proc;wc.hInstance=instance;wc.lpszClassName="1oplayerWindow";
+    wc.hCursor=LoadCursor(NULL,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassA(&wc))return 1;
     window=CreateWindowA("1oplayerWindow","1oplayer",WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT,CW_USEDEFAULT,500,235,NULL,NULL,instance,NULL);
+        CW_USEDEFAULT,CW_USEDEFAULT,500,245,NULL,NULL,instance,NULL);
     if(!window)return 1;
-    ShowWindow(window,show); update_modes();
-    while(GetMessage(&msg,NULL,0,0)>0) { TranslateMessage(&msg); DispatchMessage(&msg); }
+    ShowWindow(window,show);
+    while(GetMessage(&msg,NULL,0,0)>0) { TranslateMessage(&msg);DispatchMessage(&msg); }
     return (int)msg.wParam;
 }
