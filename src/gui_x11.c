@@ -3,6 +3,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,13 +21,15 @@
 #define NAME_Y 48
 #define BUTTON_Y 158
 #define BUTTON_W 48
-#define BUTTON_H 42
+#define BUTTON_H 38
 
-enum { BTN_PREVIOUS, BTN_PLAY, BTN_PAUSE, BTN_STOP, BTN_NEXT, BTN_COUNT };
-static int button_x[BTN_COUNT]={120,176,232,288,344};
-static int dragging, drag_x, running=1, marquee_offset;
-static int held_direction, hold_ticks;
+enum { BTN_SHUFFLE, BTN_REPEAT, BTN_PREVIOUS, BTN_PLAY, BTN_PAUSE, BTN_STOP, BTN_NEXT, BTN_COUNT };
+static int button_x[BTN_COUNT]={36,92,148,204,260,316,372};
+static const char *button_text[BTN_COUNT]={"⇄","↻","◀|","▶","Ⅱ","■","|▶"};
+static int dragging,drag_x,running=1,marquee_offset;
+static int held_direction,hold_ticks,hold_elapsed;
 static XFontStruct *font_info;
+static XFontSet font_set;
 
 static int bar_value_from_x(int x)
 {
@@ -44,31 +47,24 @@ static int button_at(int x,int y)
     return -1;
 }
 
-static void draw_triangle(Display *d,Window w,GC gc,int cx,int cy,int dir)
+static void draw_button(Display *d,Window w,GC gc,int id,int pressed)
 {
-    XPoint p[4];
-    p[0].x=(short)(cx+(dir>0?-7:7)); p[0].y=(short)(cy-12);
-    p[1].x=(short)(cx+(dir>0?7:-7)); p[1].y=(short)cy;
-    p[2].x=(short)(cx+(dir>0?-7:7)); p[2].y=(short)(cy+12);
-    p[3]=p[0];
-    XFillPolygon(d,w,gc,p,3,Convex,CoordModeOrigin);
-}
-
-static void draw_button(Display *d,Window w,GC gc,int id)
-{
-    int x=button_x[id], cx=x+BUTTON_W/2, cy=BUTTON_Y+BUTTON_H/2;
-    XDrawRectangle(d,w,gc,x,BUTTON_Y,BUTTON_W,BUTTON_H);
-    if(id==BTN_PLAY) draw_triangle(d,w,gc,cx,cy,1);
-    else if(id==BTN_PREVIOUS || id==BTN_NEXT) {
-        draw_triangle(d,w,gc,cx+(id==BTN_NEXT?-4:4),cy,id==BTN_NEXT?1:-1);
-        XDrawLine(d,w,gc,cx+(id==BTN_NEXT?9:-9),cy-12,
-                  cx+(id==BTN_NEXT?9:-9),cy+12);
-    } else if(id==BTN_PAUSE) {
-        XFillRectangle(d,w,gc,cx-9,cy-11,6,22);
-        XFillRectangle(d,w,gc,cx+3,cy-11,6,22);
+    int x=button_x[id],y=BUTTON_Y;
+    XSetForeground(d,gc,WhitePixel(d,DefaultScreen(d)));
+    XFillRectangle(d,w,gc,x,y,BUTTON_W,BUTTON_H);
+    XSetForeground(d,gc,BlackPixel(d,DefaultScreen(d)));
+    XDrawRectangle(d,w,gc,x,y,BUTTON_W-1,BUTTON_H-1);
+    if(pressed) {
+        XDrawLine(d,w,gc,x+1,y+1,x+BUTTON_W-2,y+1);
+        XDrawLine(d,w,gc,x+1,y+1,x+1,y+BUTTON_H-2);
     } else {
-        XFillRectangle(d,w,gc,cx-10,cy-10,20,20);
+        XDrawLine(d,w,gc,x+1,y+BUTTON_H-2,x+BUTTON_W-2,y+BUTTON_H-2);
+        XDrawLine(d,w,gc,x+BUTTON_W-2,y+1,x+BUTTON_W-2,y+BUTTON_H-2);
     }
+    if(font_set)
+        Xutf8DrawString(d,w,font_set,gc,x+BUTTON_W/2-9,y+25,button_text[id],(int)strlen(button_text[id]));
+    else
+        XDrawString(d,w,gc,x+BUTTON_W/2-6,y+25,button_text[id],(int)strlen(button_text[id]));
 }
 
 static void draw_interface(Display *d,Window w,GC gc)
@@ -81,10 +77,8 @@ static void draw_interface(Display *d,Window w,GC gc)
     int i;
     if(!name)name="No file loaded";
     XClearWindow(d,w);
-
     width=font_info?XTextWidth(font_info,name,(int)strlen(name)):(int)strlen(name)*8;
-    clip.x=NAME_LEFT; clip.y=NAME_Y-18;
-    clip.width=(unsigned short)clip_width; clip.height=24;
+    clip.x=NAME_LEFT;clip.y=NAME_Y-18;clip.width=(unsigned short)clip_width;clip.height=24;
     XSetClipRectangles(d,gc,0,0,&clip,1,Unsorted);
     if(width>clip_width) {
         XDrawString(d,w,gc,NAME_LEFT-marquee_offset,NAME_Y,name,(int)strlen(name));
@@ -96,13 +90,7 @@ static void draw_interface(Display *d,Window w,GC gc)
     }
     XSetClipMask(d,gc,None);
 
-    snprintf(text,sizeof(text),"Shuffle %s    Repeat %s    (H / R)",
-        player_get_shuffle()?"On":"Off",
-        player_get_repeat_mode()==PLAYER_REPEAT_ALL?"Folder":
-        player_get_repeat_mode()==PLAYER_REPEAT_ONE?"Song":"Off");
-    XDrawString(d,w,gc,NAME_LEFT,78,text,(int)strlen(text));
-
-    if(dragging && duration>0.0)progress=bar_value_from_x(drag_x);
+    if(dragging&&duration>0.0)progress=bar_value_from_x(drag_x);
     else if(duration>0.0) {
         progress=(int)(position*1000.0/duration);
         if(progress<0)progress=0;
@@ -111,10 +99,20 @@ static void draw_interface(Display *d,Window w,GC gc)
     fill=BAR_LEFT+(BAR_RIGHT-BAR_LEFT)*progress/1000;
     XDrawRectangle(d,w,gc,BAR_LEFT,BAR_Y-5,BAR_RIGHT-BAR_LEFT,10);
     if(fill>BAR_LEFT)XFillRectangle(d,w,gc,BAR_LEFT+1,BAR_Y-4,(unsigned int)(fill-BAR_LEFT),8);
-    snprintf(text,sizeof(text),"%.1f / %.1f sec",
-        dragging?duration*progress/1000.0:position,duration);
+    snprintf(text,sizeof(text),"%.1f / %.1f sec",dragging?duration*progress/1000.0:position,duration);
     XDrawString(d,w,gc,BAR_LEFT,139,text,(int)strlen(text));
-    for(i=0;i<BTN_COUNT;++i)draw_button(d,w,gc,i);
+    for(i=0;i<BTN_COUNT;++i) {
+        const char *label=button_text[i];
+        if(i==BTN_SHUFFLE && player_get_shuffle())label="⇄●";
+        if(i==BTN_REPEAT) {
+            if(player_get_repeat_mode()==PLAYER_REPEAT_ALL)label="↻∞";
+            else if(player_get_repeat_mode()==PLAYER_REPEAT_ONE)label="↻₁";
+        }
+        if(font_set)Xutf8DrawString(d,w,font_set,gc,button_x[i]+BUTTON_W/2-9,BUTTON_Y+25,label,(int)strlen(label));
+        draw_button(d,w,gc,i,0);
+        if(font_set)Xutf8DrawString(d,w,font_set,gc,button_x[i]+BUTTON_W/2-9,BUTTON_Y+25,label,(int)strlen(label));
+        else XDrawString(d,w,gc,button_x[i]+BUTTON_W/2-6,BUTTON_Y+25,label,(int)strlen(label));
+    }
 }
 
 int main(int argc,char **argv)
@@ -124,7 +122,8 @@ int main(int argc,char **argv)
     GC gc;
     XEvent ev;
     const char *path=argc>1?argv[1]:NULL;
-    int screen,hold_elapsed=0;
+    int screen;
+    setlocale(LC_CTYPE,"");
     d=XOpenDisplay(NULL);
     if(!d){fprintf(stderr,"1oplayer: cannot open X display\n");return 1;}
     screen=DefaultScreen(d);
@@ -136,9 +135,16 @@ int main(int argc,char **argv)
     XMapWindow(d,w);
     gc=XCreateGC(d,w,0,NULL);
     font_info=XQueryFont(d,XGContextFromGC(gc));
+    {
+        char **missing=NULL;
+        int missing_count=0;
+        font_set=XCreateFontSet(d,"-*-*-medium-r-normal--16-*-*-*-*-*-*-*",
+                                &missing,&missing_count,NULL);
+        if(missing)XFreeStringList(missing);
+    }
     if(path) {
         struct stat st;
-        if(stat(path,&st)==0 && S_ISDIR(st.st_mode)) {
+        if(stat(path,&st)==0&&S_ISDIR(st.st_mode)) {
             if(player_open_folder(path)==0)player_play();
         } else if(player_open(path)==0)player_play();
     }
@@ -154,23 +160,27 @@ int main(int argc,char **argv)
             hold_elapsed+=100;
             if(hold_elapsed>=250) {
                 hold_elapsed=0;++hold_ticks;
-                player_seek_relative((double)held_direction*3.0);
+                player_seek_relative((double)held_direction*1.5);
             }
         }
-        if(ready>0 && FD_ISSET(fd,&fds))while(XPending(d)) {
+        if(ready>0&&FD_ISSET(fd,&fds))while(XPending(d)) {
             XNextEvent(d,&ev);
             if(ev.type==Expose)draw_interface(d,w,gc);
             else if(ev.type==ButtonPress) {
-                if(ev.xbutton.y>=BAR_Y-12 && ev.xbutton.y<=BAR_Y+12) {
+                if(ev.xbutton.y>=BAR_Y-12&&ev.xbutton.y<=BAR_Y+12) {
                     dragging=1;drag_x=ev.xbutton.x;
                 } else {
                     int b=button_at(ev.xbutton.x,ev.xbutton.y);
-                    if(b==BTN_PREVIOUS || b==BTN_NEXT) {
+                    if(b==BTN_PREVIOUS||b==BTN_NEXT) {
                         held_direction=b==BTN_NEXT?1:-1;
-                        hold_ticks=0;hold_elapsed=0;
-                    }
+                        hold_ticks=hold_elapsed=0;
+                    } else if(b==BTN_SHUFFLE)player_set_shuffle(!player_get_shuffle());
+                    else if(b==BTN_REPEAT)player_set_repeat_mode((player_repeat_mode)((player_get_repeat_mode()+1)%3));
+                    else if(b==BTN_PLAY)player_play();
+                    else if(b==BTN_PAUSE)player_pause();
+                    else if(b==BTN_STOP)player_stop();
                 }
-            } else if(ev.type==MotionNotify && dragging)drag_x=ev.xmotion.x;
+            } else if(ev.type==MotionNotify&&dragging)drag_x=ev.xmotion.x;
             else if(ev.type==ButtonRelease) {
                 if(dragging) {
                     double duration=player_get_duration();
@@ -182,12 +192,7 @@ int main(int argc,char **argv)
                         if(held_direction>0)player_next();
                         else player_previous();
                     }
-                    held_direction=0;hold_elapsed=0;
-                } else {
-                    int b=button_at(ev.xbutton.x,ev.xbutton.y);
-                    if(b==BTN_PLAY)player_play();
-                    else if(b==BTN_PAUSE)player_pause();
-                    else if(b==BTN_STOP)player_stop();
+                    held_direction=hold_elapsed=0;
                 }
             } else if(ev.type==KeyPress) {
                 KeySym key=XLookupKeysym(&ev.xkey,0);
@@ -207,6 +212,7 @@ int main(int argc,char **argv)
         draw_interface(d,w,gc);
     }
     player_close();
+    if(font_set)XFreeFontSet(d,font_set);
     if(font_info)XFreeFont(d,font_info);
     XFreeGC(d,gc);XDestroyWindow(d,w);XCloseDisplay(d);
     return 0;
