@@ -9,6 +9,7 @@
 #include <strings.h>
 #endif
 #include <ctype.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -126,6 +127,10 @@ static int open_playlist_index(int index)
 static int build_shuffle_order(int keep_current)
 {
     int i;
+    if (!random_seeded) {
+        srand((unsigned int)time(NULL));
+        random_seeded = 1;
+    }
     int start = 0;
 
     free(shuffle_order);
