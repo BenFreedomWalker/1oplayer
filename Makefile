@@ -1,6 +1,16 @@
 CC ?= cc
 BUILD ?= build
-TARGET ?= native
+
+ifeq ($(origin TARGET),undefined)
+ifneq ($(MSYSTEM),)
+TARGET := windows
+else ifeq ($(OS),Windows_NT)
+TARGET := windows
+else
+TARGET := linux
+endif
+endif
+
 OPUS_CFLAGS ?= $(shell pkg-config --cflags opusfile 2>/dev/null)
 OPUS_LIBS ?= $(shell pkg-config --libs opusfile 2>/dev/null)
 
@@ -11,25 +21,33 @@ CFLAGS += -std=c99 -Wall -Wextra
 COMMON_SRC = src/player.c src/decoder_opus.c
 COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
+ifeq ($(filter windows windows-xp,$(TARGET)),windows windows-xp)
+PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
+LDLIBS += -lwinmm -lcomdlg32 $(OPUS_LIBS)
+else
+CPPFLAGS += -D_DEFAULT_SOURCE
+PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
+LDLIBS += -lasound -lX11 -lpthread $(OPUS_LIBS)
+endif
+
 ifeq ($(TARGET),windows-xp)
 CC = i686-w64-mingw32-gcc
 CPPFLAGS += -D_WIN32_WINNT=0x0501 -DWINVER=0x0501
 CFLAGS += -m32
 LDFLAGS += -mwindows -Wl,--major-subsystem-version,5 -Wl,--minor-subsystem-version,1
-LDLIBS += -lwinmm -lcomdlg32 $(OPUS_LIBS)
-PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
-else
-CPPFLAGS += -D_DEFAULT_SOURCE
-LDLIBS += -lasound -lX11 -lpthread $(OPUS_LIBS)
-PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
+else ifeq ($(TARGET),windows)
+LDFLAGS += -mwindows
 endif
 
 PLATFORM_OBJ = $(PLATFORM_SRC:src/%.c=$(BUILD)/%.o)
 OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ)
 
-.PHONY: all clean windows-xp linux
+.PHONY: all clean windows windows-xp linux
 
 all: $(BUILD)/1oplayer
+
+windows:
+	$(MAKE) TARGET=windows BUILD=build/windows all
 
 windows-xp:
 	$(MAKE) TARGET=windows-xp BUILD=build/win32 all
