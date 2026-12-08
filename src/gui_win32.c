@@ -127,21 +127,18 @@ static LRESULT CALLBACK about_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
         CreateWindowW(L"STATIC",L"1oplayer",WS_CHILD|WS_VISIBLE,18,14,300,26,window,NULL,instance,NULL);
         CreateWindowW(L"STATIC",L"Copyright (C) BenFreedomWalker",WS_CHILD|WS_VISIBLE,18,46,330,22,window,NULL,instance,NULL);
         CreateWindowW(L"STATIC",L"Licensed under the GNU General Public License, version 3.",WS_CHILD|WS_VISIBLE,18,72,390,22,window,NULL,instance,NULL);
-        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker"">GitHub: BenFreedomWalker</a>",
-            WS_CHILD|WS_VISIBLE,18,108,360,24,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
-        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker/1oplayer"">1oplayer repository</a>",
-            WS_CHILD|WS_VISIBLE,18,136,360,24,window,(HMENU)ID_LINK_REPO,instance,NULL);
-        CreateWindowW(WC_LINK,L"<a href=""https://github.com/BenFreedomWalker/1oplayer/issues"">Report an issue</a>",
-            WS_CHILD|WS_VISIBLE,18,164,360,24,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
+        CreateWindowW(L"STATIC",L"GitHub: BenFreedomWalker",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,108,360,24,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
+        CreateWindowW(L"STATIC",L"1oplayer repository",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,136,360,24,window,(HMENU)ID_LINK_REPO,instance,NULL);
+        CreateWindowW(L"STATIC",L"Report an issue",WS_CHILD|WS_VISIBLE|SS_NOTIFY,18,164,360,24,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
         return 0;
     }
-    if(message==WM_NOTIFY) {
-        NMHDR *header=(NMHDR *)lp;
-        if(header->code==NM_CLICK||header->code==NM_RETURN) {
-            NMLINK *link=(NMLINK *)lp;
-            ShellExecuteW(window,L"open",link->item.szUrl,NULL,NULL,SW_SHOWNORMAL);
-            return 0;
+    if(message==WM_COMMAND && HIWORD(wp)==STN_CLICKED) {
+        switch(LOWORD(wp)) {
+        case ID_LINK_PROFILE: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker",NULL,NULL,SW_SHOWNORMAL);break;
+        case ID_LINK_REPO: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer",NULL,NULL,SW_SHOWNORMAL);break;
+        case ID_LINK_ISSUES: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer/issues",NULL,NULL,SW_SHOWNORMAL);break;
         }
+        return 0;
     }
     if(message==WM_CLOSE) { DestroyWindow(window);return 0; }
     if(message==WM_DESTROY) { about_window=NULL;return 0; }
@@ -279,7 +276,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,int 
     MSG msg;
     INITCOMMONCONTROLSEX controls;
     (void)previous;(void)command_line;
-    controls.dwSize=sizeof(controls);controls.dwICC=ICC_BAR_CLASSES|ICC_LINK_CLASS;
+    controls.dwSize=sizeof(controls);controls.dwICC=ICC_BAR_CLASSES;
     InitCommonControlsEx(&controls);
     ZeroMemory(&wc,sizeof(wc));
     wc.lpfnWndProc=window_proc;wc.hInstance=instance;wc.lpszClassName="1oplayerWindow";
