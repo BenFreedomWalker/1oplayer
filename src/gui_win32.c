@@ -67,6 +67,10 @@ static LRESULT CALLBACK ticker_proc(HWND control,UINT message,WPARAM wp,LPARAM l
         text[sizeof(text)-1]='\0';
         GetClientRect(control,&rc);
         width=rc.right-rc.left;
+        {
+            HFONT font=(HFONT)SendMessage(control,WM_GETFONT,0,0);
+            if(font)SelectObject(dc,font);
+        }
         SetBkMode(dc,TRANSPARENT);
         GetTextExtentPoint32A(dc,text,(int)strlen(text),&extent);
         if(extent.cx<=width) {
@@ -91,7 +95,7 @@ static void update_play_button(void)
 
 static void update_mute_button(void)
 {
-    if(mute_button)SetWindowTextW(mute_button,player_get_muted()?L"x))":L")))");
+    if(mute_button)SetWindowTextW(mute_button,player_get_muted()?L"X))":L"S))");
 }
 
 static void update_progress(void)
@@ -272,7 +276,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
     }
     case WM_TIMER:
         if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button();update_mute_button();
-            if(player_get_state()==PLAYER_PLAYING && strlen(player_get_track_name()?player_get_track_name():"")>30) { marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE); }
+            if(strlen(player_get_track_name()?player_get_track_name():"")>30) { marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE); }
         }
         else if(wp==TIMER_HOLD&&held_direction) {
             ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
