@@ -15,6 +15,7 @@ int player_open(const char *filename);
 int player_play(void);
 int player_pause(void);
 int player_stop(void);
+int player_seek(double seconds);
 void player_close(void);
 
 player_state player_get_state(void);
