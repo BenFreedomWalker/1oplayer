@@ -161,7 +161,7 @@ static void show_about(HWND owner)
     about_window=CreateWindowExW(WS_EX_DLGMODALFRAME,L"1oplayerAbout",L"About",
         WS_CAPTION|WS_SYSMENU|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,340,235,
         owner,NULL,instance,NULL);
-    if(about_window) { SetWindowTextW(about_window,L"About 1oplayer");ShowWindow(about_window,SW_SHOW);UpdateWindow(about_window); }
+    if(about_window) { SetWindowTextW(about_window,L"About");ShowWindow(about_window,SW_SHOW);UpdateWindow(about_window); }
 }
 
 static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPARAM lp)
