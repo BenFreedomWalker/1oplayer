@@ -128,14 +128,13 @@ static LRESULT CALLBACK about_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
         CreateWindowW(L"STATIC",L"1oplayer",WS_CHILD|WS_VISIBLE,12,12,300,18,window,NULL,instance,NULL);
         CreateWindowW(L"STATIC",L"Copyright (C) BenFreedomWalker",WS_CHILD|WS_VISIBLE,12,34,300,18,window,NULL,instance,NULL);
         CreateWindowW(L"STATIC",L"GNU General Public License, version 3",WS_CHILD|WS_VISIBLE,12,62,300,18,window,NULL,instance,NULL);
-        CreateWindowW(L"STATIC",L"No warranty is provided with this program.",WS_CHILD|WS_VISIBLE,12,82,300,18,window,NULL,instance,NULL);
-        CreateWindowW(L"STATIC",L"View GPL-3.0 license",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,104,300,18,window,(HMENU)ID_LINK_LICENSE,instance,NULL);
-        CreateWindowW(L"STATIC",L"GitHub: BenFreedomWalker",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,128,300,18,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
-        CreateWindowW(L"STATIC",L"1oplayer repository",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,148,300,18,window,(HMENU)ID_LINK_REPO,instance,NULL);
-        CreateWindowW(L"STATIC",L"Report an issue",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,168,300,18,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
+        CreateWindowW(L"BUTTON",L"View GPL-3.0 license",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,12,76,142,24,window,(HMENU)ID_LINK_LICENSE,instance,NULL);
+        CreateWindowW(L"STATIC",L"GitHub: BenFreedomWalker",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,108,300,18,window,(HMENU)ID_LINK_PROFILE,instance,NULL);
+        CreateWindowW(L"STATIC",L"1oplayer repository",WS_CHILD|WS_VISIBLE|SS_NOTIFY,12,130,300,18,window,(HMENU)ID_LINK_REPO,instance,NULL);
+        CreateWindowW(L"BUTTON",L"Report an issue",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,12,154,124,24,window,(HMENU)ID_LINK_ISSUES,instance,NULL);
         return 0;
     }
-    if(message==WM_COMMAND && HIWORD(wp)==STN_CLICKED) {
+    if(message==WM_COMMAND && (HIWORD(wp)==STN_CLICKED || HIWORD(wp)==BN_CLICKED)) {
         switch(LOWORD(wp)) {
         case ID_LINK_PROFILE: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker",NULL,NULL,SW_SHOWNORMAL);break;
         case ID_LINK_REPO: ShellExecuteW(window,L"open",L"https://github.com/BenFreedomWalker/1oplayer",NULL,NULL,SW_SHOWNORMAL);break;
@@ -188,7 +187,7 @@ static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPAR
 static HWND make_transport_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x)
 {
     return CreateWindowW(L"BUTTON",glyph,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
-        x,119,34,26,parent,(HMENU)(INT_PTR)id,instance,NULL);
+        x,98,30,24,parent,(HMENU)(INT_PTR)id,instance,NULL);
 }
 
 static HMENU create_menu(void)
@@ -218,15 +217,15 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         SetMenu(window,create_menu());
         options_menu=GetSubMenu(GetMenu(window),1);
         status_text=CreateWindowA("STATIC","No file loaded",WS_CHILD|WS_VISIBLE|SS_LEFT,
-            10,20,340,20,window,NULL,instance,NULL);
+            10,8,340,18,window,NULL,instance,NULL);
         seek_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
-            10,59,340,28,window,(HMENU)ID_SEEK,instance,NULL);
+            10,34,340,24,window,(HMENU)ID_SEEK,instance,NULL);
         SendMessage(seek_bar,TBM_SETRANGE,TRUE,MAKELONG(0,1000));
-        previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",92);
-        make_transport_button(window,instance,ID_PLAY,L"\x25B6",130);
-        make_transport_button(window,instance,ID_PAUSE,L"\x2016",168);
-        make_transport_button(window,instance,ID_STOP,L"\x25A0",206);
-        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",244);
+        previous_button=make_transport_button(window,instance,ID_PREVIOUS,L"\x25C0\x2502",10);
+        make_transport_button(window,instance,ID_PLAY,L"\x25B6",44);
+        make_transport_button(window,instance,ID_PAUSE,L"\x2016",78);
+        make_transport_button(window,instance,ID_STOP,L"\x25A0",112);
+        next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",146);
         previous_proc=(WNDPROC)SetWindowLongPtr(previous_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         next_proc=(WNDPROC)SetWindowLongPtr(next_button,GWLP_WNDPROC,(LONG_PTR)seek_button_proc);
         SetTimer(window,TIMER_REFRESH,200,NULL);
