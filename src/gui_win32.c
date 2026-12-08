@@ -293,7 +293,8 @@ static LRESULT CALLBACK seek_button_proc(HWND button,UINT message,WPARAM wp,LPAR
 
 static HWND make_transport_button(HWND parent,HINSTANCE instance,int id,const wchar_t *glyph,int x)
 {
-    return CreateWindowW(L"BUTTON",glyph,WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,
+    (void)glyph;
+    return CreateWindowW(L"BUTTON",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
         x,98,26,22,parent,(HMENU)(INT_PTR)id,instance,NULL);
 }
 
@@ -319,6 +320,9 @@ static HMENU create_menu(void)
 static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
 {
     switch(message) {
+    case WM_DRAWITEM:
+        draw_button_item((const DRAWITEMSTRUCT *)lp);
+        return TRUE;
     case WM_CREATE: {
         HINSTANCE instance=((LPCREATESTRUCT)lp)->hInstance;
         SetMenu(window,create_menu());
@@ -332,7 +336,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
         play_button=make_transport_button(window,instance,ID_PLAY,L"\x25B6",39);
         make_transport_button(window,instance,ID_STOP,L"\x25A0",68);
         next_button=make_transport_button(window,instance,ID_NEXT,L"\x2502\x25B6",97);
-        mute_button=CreateWindowW(L"BUTTON",L")))",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,130,98,24,22,window,(HMENU)ID_MUTE,instance,NULL);
+        mute_button=CreateWindowW(L"BUTTON",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,130,98,26,22,window,(HMENU)ID_MUTE,instance,NULL);
         volume_text=CreateWindowA("STATIC","100%",WS_CHILD|WS_VISIBLE|SS_CENTER,157,76,90,16,window,NULL,instance,NULL);
         volume_bar=CreateWindowExA(0,TRACKBAR_CLASSA,"",WS_CHILD|WS_VISIBLE|TBS_NOTICKS,
             156,94,106,28,window,(HMENU)ID_VOLUME,instance,NULL);
