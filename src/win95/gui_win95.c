@@ -57,7 +57,7 @@ static void win95_open_file(HWND owner)
 
     memset(&dialog, 0, sizeof(dialog));
     filename[0] = '\0';
-    dialog.lStructSize = sizeof(dialog);
+    dialog.lStructSize = OPENFILENAME_SIZE_VERSION_400;
     dialog.hwndOwner = owner;
     dialog.lpstrFilter = "Ogg Opus files (*.opus)\0*.opus\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = filename;
