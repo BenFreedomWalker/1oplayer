@@ -1,9 +1,10 @@
 CC ?= cc
 BUILD ?= build
 TARGET ?= native
-OPUS_LIBS ?= -lopusfile -lopus -logg
+OPUS_CFLAGS ?= $(shell pkg-config --cflags opusfile 2>/dev/null)
+OPUS_LIBS ?= $(shell pkg-config --libs opusfile 2>/dev/null)
 
-CPPFLAGS += -Iinclude
+CPPFLAGS += -Iinclude $(OPUS_CFLAGS)
 CFLAGS ?= -O2
 CFLAGS += -std=c99 -Wall -Wextra
 
