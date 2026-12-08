@@ -276,7 +276,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wp,LPARAM lp
     }
     case WM_TIMER:
         if(wp==TIMER_REFRESH) { update_progress();update_track_label();update_play_button();update_mute_button();
-            if(strlen(player_get_track_name()?player_get_track_name():"")>30) { marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE); }
+            marquee_offset+=2;InvalidateRect(status_text,NULL,TRUE);
         }
         else if(wp==TIMER_HOLD&&held_direction) {
             ++hold_ticks;player_seek_relative((double)held_direction*1.5);update_progress();
