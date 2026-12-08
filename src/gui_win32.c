@@ -68,7 +68,7 @@ static void update_progress(void)
 
 static void update_modes(void)
 {
-    if(player_get_shuffle()) SetWindowTextW(shuffle_button,L"\x21C4");
+    if(player_get_shuffle()) SetWindowTextW(shuffle_button,L"\x21C4\x25CF");
     else SetWindowTextW(shuffle_button,L"\x21C4");
     switch(player_get_repeat_mode()) {
     case PLAYER_REPEAT_ALL: SetWindowTextW(repeat_button,L"\x27F3"); break;
