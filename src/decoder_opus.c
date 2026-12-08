@@ -1,4 +1,5 @@
 #include "decoder_opus.h"
+#include "audio.h"
 
 #include <opus/opusfile.h>
 #include <stdlib.h>
