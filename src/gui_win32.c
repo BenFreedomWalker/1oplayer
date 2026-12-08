@@ -4,6 +4,7 @@
 #include <commdlg.h>
 #include <commctrl.h>
 #include <shlobj.h>
+#include <objbase.h>
 #include <stdio.h>
 #include <string.h>
 
