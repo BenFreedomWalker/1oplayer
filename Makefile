@@ -1,4 +1,5 @@
 CC ?= cc
+CXX ?= c++
 WINDRES ?= windres
 BUILD ?= build
 
@@ -19,19 +20,27 @@ OPUS_STATIC_LIBS ?= $(shell pkg-config --static --libs opusfile 2>/dev/null)
 CPPFLAGS += -Iinclude $(OPUS_CFLAGS)
 CFLAGS ?= -O2
 CFLAGS += -std=c99 -Wall -Wextra
+CXXFLAGS ?= -O2
+CXXFLAGS += -std=c++11 -Wall -Wextra
 
 COMMON_SRC = src/player.c src/decoder_opus.c
 COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp,$(TARGET)),)
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
+PLATFORM_CPP_SRC =
 RESOURCE_OBJ = $(BUILD)/1oplayer-res.o
 LDLIBS += -lwinmm -lcomdlg32 -lcomctl32 -lshell32 -lole32
 LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
+LINK = $(CC)
 else
 CPPFLAGS += -D_DEFAULT_SOURCE
-PLATFORM_SRC = src/audio_alsa.c src/gui_x11.c
-LDLIBS += -lasound -lX11 -lpthread $(OPUS_LIBS)
+PLATFORM_SRC = src/audio_alsa.c
+PLATFORM_CPP_SRC = src/gui_fltk.cpp
+FLTK_CXXFLAGS ?= $(shell fltk-config --cxxflags 2>/dev/null)
+FLTK_LIBS ?= $(shell fltk-config --ldflags 2>/dev/null)
+LDLIBS += -lasound -lpthread $(OPUS_LIBS) $(FLTK_LIBS)
+LINK = $(CXX)
 endif
 
 ifeq ($(TARGET),windows-xp)
@@ -45,7 +54,8 @@ LDFLAGS += -mwindows
 endif
 
 PLATFORM_OBJ = $(PLATFORM_SRC:src/%.c=$(BUILD)/%.o)
-OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ) $(RESOURCE_OBJ)
+PLATFORM_CPP_OBJ = $(PLATFORM_CPP_SRC:src/%.cpp=$(BUILD)/%.o)
+OBJECTS = $(COMMON_OBJ) $(PLATFORM_OBJ) $(PLATFORM_CPP_OBJ) $(RESOURCE_OBJ)
 
 .PHONY: all clean windows windows-xp linux
 
@@ -61,11 +71,15 @@ linux:
 	$(MAKE) TARGET=linux BUILD=build/linux all
 
 $(BUILD)/1oplayer: $(OBJECTS)
-	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
+	$(LINK) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
 
 $(BUILD)/%.o: src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(FLTK_CXXFLAGS) -c $< -o $@
 
 $(BUILD)/1oplayer-res.o: src/1oplayer.rc assets/1oplayer.ico
 	@mkdir -p $(dir $@)
