@@ -16,7 +16,7 @@ endif
 PKG_CONFIG ?= pkg-config
 
 ifeq ($(TARGET),windows-95)
-PKG_CONFIG := /mingw32/bin/pkg-config
+PKG_CONFIG := env -u PKG_CONFIG_PATH -u PKG_CONFIG_SYSTEM_INCLUDE_PATH -u PKG_CONFIG_SYSTEM_LIBRARY_PATH PKG_CONFIG_LIBDIR=/mingw32/lib/pkgconfig:/mingw32/share/pkgconfig /mingw32/bin/pkg-config
 OPUS_CFLAGS = $(shell $(PKG_CONFIG) --cflags opusfile 2>/dev/null)
 OPUS_LIBS = $(shell $(PKG_CONFIG) --libs opusfile 2>/dev/null)
 OPUS_STATIC_LIBS = $(shell $(PKG_CONFIG) --static --libs opusfile 2>/dev/null)
