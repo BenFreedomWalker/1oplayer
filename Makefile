@@ -69,7 +69,7 @@ LINK = $(CXX)
 endif
 
 ifeq ($(TARGET),windows-95)
-CC = i686-w64-mingw32-gcc
+CC = D:/msys64/mingw32/bin/i686-w64-mingw32-gcc
 CPPFLAGS += -D_WIN32_WINNT=0x0400 -DWINVER=0x0400
 CFLAGS += -m32
 LDFLAGS += -m32 -mwindows -static -static-libgcc -Wl,--subsystem,windows:4.0
