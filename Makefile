@@ -18,9 +18,10 @@ PKG_CONFIG := pkg-config
 endif
 
 ifeq ($(TARGET),windows-95)
-OPUS_CFLAGS = -I/mingw32/include/opus -I/mingw32/include
-OPUS_LIBS = -L/mingw32/lib -lopusfile -logg -lopus -lm
-OPUS_STATIC_LIBS = -L/mingw32/lib -lopusfile -logg -lopus -lm
+WIN95_MINGW32_PREFIX = $(shell cygpath -m /mingw32 2>/dev/null)
+OPUS_CFLAGS = -I$(WIN95_MINGW32_PREFIX)/include
+OPUS_LIBS = -L$(WIN95_MINGW32_PREFIX)/lib -lopusfile -logg -lopus -lm
+OPUS_STATIC_LIBS = -L$(WIN95_MINGW32_PREFIX)/lib -lopusfile -logg -lopus -lm
 else
 OPUS_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags opusfile 2>/dev/null)
 OPUS_LIBS ?= $(shell $(PKG_CONFIG) --libs opusfile 2>/dev/null)
