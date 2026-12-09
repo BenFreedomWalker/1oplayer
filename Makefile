@@ -19,7 +19,7 @@ endif
 
 ifeq ($(TARGET),windows-95)
 WIN95_MINGW32_PREFIX = D:/msys64/mingw32
-OPUS_CFLAGS = -I$(WIN95_MINGW32_PREFIX)/include
+OPUS_CFLAGS = -I$(WIN95_MINGW32_PREFIX)/include/opus -I$(WIN95_MINGW32_PREFIX)/include
 OPUS_LIBS = -L$(WIN95_MINGW32_PREFIX)/lib -lopusfile -logg -lopus -lm
 OPUS_STATIC_LIBS = -L$(WIN95_MINGW32_PREFIX)/lib -lopusfile -logg -lopus -lm
 else
