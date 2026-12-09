@@ -13,9 +13,18 @@ TARGET := linux
 endif
 endif
 
-OPUS_CFLAGS ?= $(shell pkg-config --cflags opusfile 2>/dev/null)
-OPUS_LIBS ?= $(shell pkg-config --libs opusfile 2>/dev/null)
-OPUS_STATIC_LIBS ?= $(shell pkg-config --static --libs opusfile 2>/dev/null)
+PKG_CONFIG ?= pkg-config
+
+ifeq ($(TARGET),windows-95)
+PKG_CONFIG := /mingw32/bin/pkg-config
+OPUS_CFLAGS = $(shell $(PKG_CONFIG) --cflags opusfile 2>/dev/null)
+OPUS_LIBS = $(shell $(PKG_CONFIG) --libs opusfile 2>/dev/null)
+OPUS_STATIC_LIBS = $(shell $(PKG_CONFIG) --static --libs opusfile 2>/dev/null)
+else
+OPUS_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags opusfile 2>/dev/null)
+OPUS_LIBS ?= $(shell $(PKG_CONFIG) --libs opusfile 2>/dev/null)
+OPUS_STATIC_LIBS ?= $(shell $(PKG_CONFIG) --static --libs opusfile 2>/dev/null)
+endif
 
 CPPFLAGS += -Iinclude $(OPUS_CFLAGS)
 CFLAGS ?= -O2
@@ -28,13 +37,10 @@ COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp windows-95,$(TARGET)),)
 ifeq ($(TARGET),windows-95)
-WIN95_PKG_CONFIG_ENV = env -u PKG_CONFIG_PATH -u PKG_CONFIG_SYSTEM_INCLUDE_PATH -u PKG_CONFIG_SYSTEM_LIBRARY_PATH PKG_CONFIG_LIBDIR=/mingw32/lib/pkgconfig:/mingw32/share/pkgconfig
-CPPFLAGS += $(shell $(WIN95_PKG_CONFIG_ENV) /mingw32/bin/pkg-config --cflags opusfile 2>/dev/null)
-WIN95_OPUS_STATIC_LIBS = $(shell $(WIN95_PKG_CONFIG_ENV) /mingw32/bin/pkg-config --static --libs opusfile 2>/dev/null)
 PLATFORM_SRC = src/win95/audio_win95.c src/win95/gui_win95.c
 PLATFORM_CPP_SRC =
 LDLIBS += -lwinmm -lcomdlg32
-LDLIBS += -Wl,-Bstatic $(WIN95_OPUS_STATIC_LIBS) -Wl,-Bdynamic
+LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 LINK = $(CC)
 else
 PLATFORM_SRC = src/audio_winmm.c src/gui_win32.c
