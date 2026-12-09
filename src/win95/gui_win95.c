@@ -2,10 +2,12 @@
 
 #include <windows.h>
 #include <commdlg.h>
+#include <shlobj.h>
 #include <stdio.h>
 #include <string.h>
 
 #define WIN95_ID_OPEN       1001
+#define WIN95_ID_OPEN_FOLDER 1009
 #define WIN95_ID_PREVIOUS   1002
 #define WIN95_ID_PLAY       1003
 #define WIN95_ID_STOP       1004
@@ -74,6 +76,33 @@ static void win95_open_file(HWND owner)
     }
 }
 
+static void win95_open_folder(HWND owner)
+{
+    BROWSEINFOA dialog;
+    LPITEMIDLIST folder;
+    char directory[MAX_PATH];
+
+    memset(&dialog, 0, sizeof(dialog));
+    dialog.hwndOwner = owner;
+    dialog.lpszTitle = "Select a folder containing Opus files";
+    dialog.ulFlags = BIF_RETURNONLYFSDIRS;
+
+    folder = SHBrowseForFolderA(&dialog);
+    if (!folder)
+        return;
+
+    directory[0] = '\0';
+    if (SHGetPathFromIDListA(folder, directory) &&
+        player_open_folder(directory) == 0) {
+        player_play();
+    } else {
+        MessageBoxA(owner, "No playable Opus files were found in this folder.",
+                    "1oplayer", MB_OK | MB_ICONEXCLAMATION);
+    }
+
+    CoTaskMemFree(folder);
+    win95_update_controls();
+}
 static void win95_create_control(HWND parent, const char *kind,
                                  const char *label, DWORD style,
                                  int x, int y, int width, int height,
@@ -90,9 +119,12 @@ static LRESULT CALLBACK win95_window_proc(HWND window, UINT message,
 {
     switch (message) {
     case WM_CREATE:
-        win95_create_control(window, "BUTTON", "Open...",
+        win95_create_control(window, "BUTTON", "Open File...",
                               BS_PUSHBUTTON | WS_TABSTOP,
-                              10, 10, 64, 24, WIN95_ID_OPEN);
+                              10, 10, 78, 24, WIN95_ID_OPEN);
+        win95_create_control(window, "BUTTON", "Open Folder...",
+                              BS_PUSHBUTTON | WS_TABSTOP,
+                              94, 10, 92, 24, WIN95_ID_OPEN_FOLDER);
         win95_track_label = CreateWindowA("STATIC", "No file loaded",
             WS_CHILD | WS_VISIBLE | SS_LEFT, 10, 43, 330, 22,
             window, NULL, (HINSTANCE)GetWindowLong(window, GWL_HINSTANCE), NULL);
@@ -134,6 +166,9 @@ static LRESULT CALLBACK win95_window_proc(HWND window, UINT message,
         switch (LOWORD(wparam)) {
         case WIN95_ID_OPEN:
             win95_open_file(window);
+            break;
+        case WIN95_ID_OPEN_FOLDER:
+            win95_open_folder(window);
             break;
         case WIN95_ID_PREVIOUS:
             player_previous();
