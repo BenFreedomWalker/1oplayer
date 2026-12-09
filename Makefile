@@ -28,7 +28,7 @@ COMMON_OBJ = $(COMMON_SRC:src/%.c=$(BUILD)/%.o)
 
 ifneq ($(filter windows windows-xp windows-95,$(TARGET)),)
 ifeq ($(TARGET),windows-95)
-WIN95_PKG_CONFIG ?= PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR=/mingw32/lib/pkgconfig:/mingw32/share/pkgconfig pkg-config
+WIN95_PKG_CONFIG ?= env -u PKG_CONFIG_PATH -u PKG_CONFIG_SYSTEM_INCLUDE_PATH -u PKG_CONFIG_SYSTEM_LIBRARY_PATH PKG_CONFIG_LIBDIR=/mingw32/lib/pkgconfig:/mingw32/share/pkgconfig /mingw32/bin/pkg-config
 OPUS_CFLAGS = $(shell $(WIN95_PKG_CONFIG) --cflags opusfile 2>/dev/null)
 OPUS_STATIC_LIBS = $(shell $(WIN95_PKG_CONFIG) --static --libs opusfile 2>/dev/null)
 PLATFORM_SRC = src/win95/audio_win95.c src/win95/gui_win95.c
