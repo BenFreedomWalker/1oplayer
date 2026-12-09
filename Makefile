@@ -41,7 +41,7 @@ ifneq ($(filter windows windows-xp windows-95,$(TARGET)),)
 ifeq ($(TARGET),windows-95)
 PLATFORM_SRC = src/win95/audio_win95.c src/win95/gui_win95.c
 PLATFORM_CPP_SRC =
-LDLIBS += -lwinmm -lcomdlg32
+LDLIBS += -lwinmm -lcomdlg32 -lshell32 -lole32
 LDLIBS += -Wl,-Bstatic $(OPUS_STATIC_LIBS) -Wl,-Bdynamic
 LINK = $(CC)
 else
